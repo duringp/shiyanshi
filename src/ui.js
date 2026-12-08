@@ -96,7 +96,7 @@ function toolbar(placeholder, statuses, groups = []) {
 }
 function paginate(items) {
   const count = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  page = Math.min(page, count);
+  page = Math.min(Math.max(1, Number.isInteger(page) ? page : 1), count);
   return {
     rows: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     footer: `<div class="pagination"><span>共 ${items.length} 条记录 · 第 ${page} / ${count} 页</span><div class="row" style="gap:6px">${btn('上一页', 'page', 'small', `data-value="${page - 1}" ${page === 1 ? 'disabled' : ''}`)}<button class="current" disabled>${page}</button>${btn('下一页', 'page', 'small', `data-value="${page + 1}" ${page === count ? 'disabled' : ''}`)}</div></div>`,
@@ -136,7 +136,7 @@ function confirmation(title, description, path, payload, callback, label = '确�
   modal(title, `<p style="line-height:1.9;font-size:13px">${esc(description)}</p>`, label, () => save(path, payload, callback, '操作成功'));
 }
 function memberCard(m) {
-  return `<button class="member-card" data-action="member-detail" data-id="${m.id}"><div class="row" style="gap:9px">${avatar(m)}<div><strong>${esc(m.name)}</strong><small>${ROLE[m.role]}</small></div></div><div class="member-card-bottom">${badge(memberStatus(m))}<span>${esc(m.group)}</span></div></button>`;
+  return `<button class="member-card" data-action="member-detail" data-id="${esc(m.id)}"><div class="row" style="gap:9px">${avatar(m)}<div><strong>${esc(m.name)}</strong><small>${ROLE[m.role]}</small></div></div><div class="member-card-bottom">${badge(memberStatus(m))}<span>${esc(m.group)}</span></div></button>`;
 }
 
 function recordButton(label, action, id) {

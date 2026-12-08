@@ -34,9 +34,18 @@ const fmt = (v, time = false) =>
       })
     : '—';
 const inputDate = (v) => {
-  const d = new Date(v);
-  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const time = Date.parse(v);
+  if (!Number.isFinite(time)) return '';
+  const d = new Date(time);
+  return new Date(time - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
+function parseDateInput(value, label = '时间') {
+  const text = typeof value === 'string' ? value.trim() : '';
+  const time = text ? Date.parse(text) : NaN;
+  const year = Number.isFinite(time) ? new Date(time).getUTCFullYear() : 0;
+  requirePermission(Number.isFinite(time) && year >= 1970 && year <= 9999, `请填写有效的${label}`);
+  return new Date(time).toISOString();
+}
 function uid(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -62,7 +71,12 @@ function cleanFields(input, keys = Object.keys(input)) {
   return Object.fromEntries(keys.map((key) => [key, String(input[key] ?? '').trim()]));
 }
 function isHttpURL(value) {
-  return /^https?:\/\//i.test(value);
+  try {
+    const u = new URL(value);
+    return ['http:', 'https:'].includes(u.protocol) && !u.username && !u.password;
+  } catch {
+    return false;
+  }
 }
 
 let db,
@@ -102,9 +116,10 @@ const API = {
   async load() {
     const generation = ++this.loadGeneration;
     if (CONFIG.mode === 'api') {
-      let current;
+      let current, snapshot;
       try {
         current = await this.request('/auth/me');
+        snapshot = await this.request('/workspace');
       } catch (e) {
         if (e.status === 401) {
           if (generation !== this.loadGeneration) return;
@@ -114,7 +129,6 @@ const API = {
         }
         throw e;
       }
-      const snapshot = await this.request('/workspace');
       if (generation !== this.loadGeneration) return;
       applySnapshot(snapshot);
       sessionId = current.id;
@@ -132,8 +146,8 @@ const API = {
   async login(username, password) {
     if (CONFIG.mode === 'api') {
       const result = await this.request('/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-      sessionId = result.id;
       await this.load();
+      if (db && !sessionId) sessionId = result.id;
       return;
     }
     const m = db.members.find((x) => x.username === username && x.active);
@@ -265,8 +279,11 @@ function getLeave(id) {
 // 所有加载、同步和失败回滚使用同一入口，保持编辑回调引用的记录对象有效。
 const RECORD_COLLECTIONS = ['members', 'assets', 'loans', 'leaves', 'maintenance', 'logs', 'competitions'];
 function validateSnapshot(snapshot) {
+  const isRecord = (item) => item && typeof item === 'object' && !Array.isArray(item);
   requirePermission(
-    snapshot?.version === 1 && RECORD_COLLECTIONS.filter((key) => key !== 'competitions').every((key) => Array.isArray(snapshot[key])),
+    snapshot?.version === 1 &&
+      RECORD_COLLECTIONS.filter((key) => key !== 'competitions').every((key) => Array.isArray(snapshot[key])) &&
+      RECORD_COLLECTIONS.every((key) => snapshot[key] === undefined || (Array.isArray(snapshot[key]) && snapshot[key].every(isRecord))),
     '数据格式无效，请刷新后重试',
   );
 }

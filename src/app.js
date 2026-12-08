@@ -48,9 +48,11 @@ function dashboard() {
   const active = db.loans.filter(isActiveLoan);
   return `${heading(`你好，${esc(me().name)} <span style="font-size:22px">☀️</span>`, `今天是 ${today}，一起让实验室高效运转。`, btn(`${icon('calendar')} 申请请假`, 'leave-new') + btn(`${icon('plus')} 借用模块`, 'loan-new', 'primary'), 'LAB OVERVIEW / 实验室概览')}<div class="stats">${statsCard('实验室成员', people.length, '人', 'users', '', `<span class="mini-tag">${free} 人空闲</span><span>${busy} 忙碌 · ${leave} 请假 · ${offline} 离线</span>`)}${statsCard('硬件模块', total, '件', 'chip', 'purple', `<span>${new Set(db.assets.map((a) => a.category)).size} 个分类</span><span>·</span><span>${new Set(db.assets.map((a) => a.model)).size} 种型号</span>`)}${statsCard('可用模块', available, '件', 'box', 'green', `<span class="mini-tag">随时可借用</span><span>${using} 件使用中</span>`)}${statsCard('待处理事项', can('approve') ? pendingCount() : db.loans.filter((l) => l.memberId === me().id && l.status === '待审批').length, '项', 'clock', 'orange', `<span style="color:${late ? '#cf8a43' : '#8992a4'}">${late} 笔借用已逾期</span><span>·</span><span>${repair} 件维修中</span>`)}</div><div class="grid-main"><div><section class="panel"><div class="panel-head"><h2>成员状态 <span>${people.length} 位成员</span></h2><div class="legend"><span><i style="background:#26a078"></i>空闲</span><span><i style="background:#547ce2"></i>忙碌</span><span><i style="background:#d29740"></i>请假</span></div></div><div class="member-grid">${people.slice(0, 6).map(memberCard).join('')}</div><div class="panel-foot"><span><span class="dot" style="width:4px;height:4px"></span> &nbsp;工作状态由成员更新 · 请假自动生效</span><button class="text-btn" data-action="nav" data-view="members">查看全部成员 ${icon('arrow')}</button></div></section><section class="panel"><div class="panel-head"><div><h2>正在使用的模块</h2><p>追踪设备去向，让每一件硬件都有记录</p></div><button class="text-btn" data-action="nav" data-view="loans">全部记录 ${icon('chevron')}</button></div><div class="table-wrap"><table><thead><tr><th>模块 / 型号</th><th>使用者</th><th>预计归还</th><th>状态</th></tr></thead><tbody>${active
     .flatMap((l) =>
-      l.assetIds.map((id) => {
+      l.assetIds.flatMap((id) => {
         const a = asset(id);
-        return `<tr><td><button class="row" style="text-align:left;padding:0" data-action="asset-detail" data-id="${a.id}">${assetIcon(a)}<span><strong>${esc(a.name)}</strong><small class="mono">${esc(a.id)}</small></span></button></td><td>${esc(member(l.memberId)?.name)}</td><td style="color:${overdue(l) ? '#d28370' : 'inherit'}">${fmt(l.due)}</td><td>${badge(overdue(l) ? '逾期' : l.status)}</td></tr>`;
+        return a
+          ? [`<tr><td><button class="row" style="text-align:left;padding:0" data-action="asset-detail" data-id="${esc(a.id)}">${assetIcon(a)}<span><strong>${esc(a.name)}</strong><small class="mono">${esc(a.id)}</small></span></button></td><td>${esc(member(l.memberId)?.name)}</td><td style="color:${overdue(l) ? '#d28370' : 'inherit'}">${fmt(l.due)}</td><td>${badge(overdue(l) ? '逾期' : l.status)}</td></tr>`]
+          : [];
       }),
     )
     .slice(0, 5)
@@ -101,8 +103,9 @@ document.addEventListener('submit', async (e) => {
   const login = e.target.id === 'login-form';
   if (!login && (e.target.id !== 'modal-form' || !modalSubmit)) return;
   e.preventDefault();
-  const button = e.target.querySelector('button[type=submit]'),
-    label = button.innerHTML;
+  const button = e.target.querySelector('button[type=submit]');
+  if (!button || button.disabled) return;
+  const label = button.innerHTML;
   button.disabled = true;
   button.textContent = login ? '正在登录…' : '正在保存…';
   try {
@@ -138,6 +141,8 @@ async function action(type, b) {
   }
   if (type === 'logout') {
     await API.logout();
+    const dialog = document.querySelector('#modal');
+    if (dialog?.open) dialog.close();
     render();
     return;
   }

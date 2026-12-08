@@ -253,7 +253,7 @@ function memberDetail(id) {
     `<div class="row">${avatar(m)}<div><h2>${esc(m.name)}</h2><p class="muted small" style="margin-top:6px">${ROLE[m.role]} · ${esc(m.group)}</p></div><span style="margin-left:auto">${badge(m.active ? memberStatus(m) : '已停用')}</span></div>${details([['学号 / 工号', m.number], ...(me().id === m.id || can('manageMembers') ? [['登录账号', m.username]] : []), ['研究方向', m.direction], ['加入日期', new Date(m.joined).toLocaleDateString('zh-CN')], ['状态备注', m.note || '暂无备注'], ...(me().id === m.id || can('manageMembers') ? [['联系方式', m.contact]] : []), ['最近更新', new Date(m.updated).toLocaleString('zh-CN')], ...(l ? [['请假时间', `${fmt(l.start, true)} — ${fmt(l.end, true)}`]] : [])])}`,
     '',
     null,
-    editableMember(m) ? btn('编辑成员', 'member-edit', 'primary', `data-id="${m.id}"`) : '',
+    editableMember(m) ? btn('编辑成员', 'member-edit', 'primary', `data-id="${esc(m.id)}"`) : '',
   );
 }
 function memberForm(id, self = false) {
@@ -286,7 +286,7 @@ function memberForm(id, self = false) {
       );
     },
     m && !self && m.id !== me().id
-      ? btn(m.active ? '停用成员' : '启用成员', 'member-toggle', m.active ? 'danger' : '', `data-id="${m.id}"`)
+      ? btn(m.active ? '停用成员' : '启用成员', 'member-toggle', m.active ? 'danger' : '', `data-id="${esc(m.id)}"`)
       : '',
   );
 }
@@ -365,7 +365,7 @@ function assetForm(id) {
       );
     },
     a && assetStatus(a) !== '使用中' && assetStatus(a) !== '已报废'
-      ? `${a.status === '维修中' ? btn('维修完成', 'asset-repaired', '', `data-id="${a.id}"`) : btn('登记维修', 'asset-repair', '', `data-id="${a.id}"`)}${btn('报废', 'asset-retire', 'danger', `data-id="${a.id}"`)}`
+      ? `${a.status === '维修中' ? btn('维修完成', 'asset-repaired', '', `data-id="${esc(a.id)}"`) : btn('登记维修', 'asset-repair', '', `data-id="${esc(a.id)}"`)}${btn('报废', 'asset-retire', 'danger', `data-id="${esc(a.id)}"`)}`
       : '',
   );
 }
@@ -373,11 +373,11 @@ function loanForm(preselected = '') {
   const available = db.assets.filter((a) => assetStatus(a) === '空闲');
   modal(
     '申请借用模块',
-    `<div class="notice">选择具体资产提交申请；审批通过并发放后，模块才会变为“使用中”。</div><div class="field" style="margin-bottom:18px"><label>选择模块 * · ${available.length} 件可借用</label><div class="asset-picker">${available.map((a) => `<label class="asset-option"><input type="checkbox" name="assetIds" value="${a.id}" ${a.id === preselected ? 'checked' : ''}><span>${esc(a.name)}<small>${esc(a.id)} · ${esc(a.model)}</small></span></label>`).join('') || empty('暂无可用模块', '请等待现有模块归还。')}</div></div><div class="form-grid">${field('关联项目', 'project', '', 'text', 'maxlength="60" placeholder="例如：智能巡检小车"')}${field('预计归还时间 *', 'due', inputDate(date(7, 18)), 'datetime-local', '')}${area('借用用途 *', 'purpose', '', 'maxlength="300" placeholder="请说明你计划如何使用这些模块"')}</div>`,
+    `<div class="notice">选择具体资产提交申请；审批通过并发放后，模块才会变为“使用中”。</div><div class="field" style="margin-bottom:18px"><label>选择模块 * · ${available.length} 件可借用</label><div class="asset-picker">${available.map((a) => `<label class="asset-option"><input type="checkbox" name="assetIds" value="${esc(a.id)}" ${a.id === preselected ? 'checked' : ''}><span>${esc(a.name)}<small>${esc(a.id)} · ${esc(a.model)}</small></span></label>`).join('') || empty('暂无可用模块', '请等待现有模块归还。')}</div></div><div class="form-grid">${field('关联项目', 'project', '', 'text', 'maxlength="60" placeholder="例如：智能巡检小车"')}${field('预计归还时间 *', 'due', inputDate(date(7, 18)), 'datetime-local', '')}${area('借用用途 *', 'purpose', '', 'maxlength="300" placeholder="请说明你计划如何使用这些模块"')}</div>`,
     '提交申请',
     async (f) => {
       const ids = f.getAll('assetIds'),
-        due = new Date(f.get('due')).toISOString();
+        due = parseDateInput(f.get('due'), '预计归还时间');
       requirePermission(ids.length, '请至少选择一件模块');
       requirePermission(Date.parse(due) > Date.now(), '预计归还时间必须晚于当前时间');
       requirePermission(f.get('purpose').trim(), '请填写借用用途');
@@ -397,7 +397,7 @@ function loanForm(preselected = '') {
         data,
         () => {
           db.loans.push({ ...data, id: uid('BR'), memberId: me().id, status: '待审批', created: new Date().toISOString() });
-          audit(`申请借用 ${ids.map((id) => asset(id).name).join('、')}`);
+          audit(`申请借用 ${ids.map((id) => asset(id)?.name || id).join('、')}`);
         },
         '借用申请已提交，等待审批',
       );
@@ -522,7 +522,7 @@ function returnForm(id) {
   ensureState(l, ['待确认归还']);
   modal(
     '验收归还模块',
-    `<div class="notice">确认收到全部实物后再提交。勾选损坏的模块，将自动转入维修中；未勾选的模块恢复空闲。</div><div class="field"><label>损坏模块（完好无需勾选）</label><div class="asset-picker">${l.assetIds.map((id) => `<label class="asset-option"><input type="checkbox" name="damagedIds" value="${id}"><span>${esc(asset(id).name)}<small>${esc(id)}</small></span></label>`).join('')}</div></div><div style="margin-top:18px">${area('验收备注', 'note', '', 'maxlength="200" placeholder="存在损坏时请描述问题"')}</div>`,
+    `<div class="notice">确认收到全部实物后再提交。勾选损坏的模块，将自动转入维修中；未勾选的模块恢复空闲。</div><div class="field"><label>损坏模块（完好无需勾选）</label><div class="asset-picker">${l.assetIds.map((id) => `<label class="asset-option"><input type="checkbox" name="damagedIds" value="${esc(id)}"><span>${esc(asset(id)?.name || id)}<small>${esc(id)}</small></span></label>`).join('')}</div></div><div style="margin-top:18px">${area('验收备注', 'note', '', 'maxlength="200" placeholder="存在损坏时请描述问题"')}</div>`,
     '确认已收到实物',
     (f) => {
       const data = { damagedIds: f.getAll('damagedIds'), note: f.get('note').trim() };
@@ -538,8 +538,8 @@ function leaveForm() {
     '提交请假申请',
     (f) => {
       const data = {
-        start: new Date(f.get('start')).toISOString(),
-        end: new Date(f.get('end')).toISOString(),
+        start: parseDateInput(f.get('start'), '开始时间'),
+        end: parseDateInput(f.get('end'), '结束时间'),
         reason: f.get('reason').trim(),
       };
       requirePermission(data.reason, '请填写请假原因');
@@ -577,7 +577,7 @@ function transitionLeave(id, operation, data = {}) {
   } else if (operation === 'review') {
     reviewRequest(l, data, '已通过', l.end, '请假时间已结束，无法通过');
   } else throw new Error('无效操作');
-  audit(`${operation === 'cancel' ? '撤销' : '审批'}请假申请 · ${member(l.memberId).name}`, l.memberId);
+  audit(`${operation === 'cancel' ? '撤销' : '审批'}请假申请 · ${member(l.memberId)?.name || l.memberId}`, l.memberId);
   db.logs.at(-1).private = true;
 }
 function leaveDetail(id) {
@@ -627,6 +627,7 @@ async function handleAction(type, b) {
   }
   if (type === 'password-change') {
     modal('修改登录密码', `${field('当前密码 *', 'currentPassword', '', 'password', 'autocomplete="current-password"')}${passwordFields()}`, '保存新密码', async (form) => {
+      requirePermission(form.get('currentPassword'), '请填写当前密码');
       validatePassword(form.get('newPassword'), form.get('confirmPassword'));
       await API.request('/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword: form.get('currentPassword'), password: form.get('newPassword') }) });
       await API.load();
@@ -641,7 +642,8 @@ async function handleAction(type, b) {
     return;
   }
   if (type === 'page') {
-    page = Number(b.dataset.value);
+    const next = Number(b.dataset.value);
+    page = Number.isInteger(next) && next >= 1 ? next : 1;
     render();
     return;
   }
@@ -833,7 +835,12 @@ setInterval(async () => {
       await API.load();
       if (syncFailed) toast('已恢复服务器连接');
       syncFailed = false;
-      if (!me()) { render(); return; }
+      if (!me()) {
+        const dialog = document.querySelector('#modal');
+        if (dialog?.open) dialog.close();
+        render();
+        return;
+      }
       if (before !== db.revision && !document.querySelector('#modal').open && !document.activeElement?.matches('input,select,textarea')) render();
     } catch (error) {
       if (!syncFailed) toast('数据同步失败，请检查服务器连接', true);
@@ -896,7 +903,7 @@ function confirmRequest(type, id) {
     issue: [
       '确认发放模块',
       operation === 'issue'
-        ? `请确认已将 ${record.assetIds.map((id) => asset(id).name).join('、')} 交给 ${member(record.memberId).name}。发放后资产将变为使用中。`
+        ? `请确认已将 ${record.assetIds.map((id) => asset(id)?.name || id).join('、')} 交给 ${member(record.memberId)?.name || '申请人'}。发放后资产将变为使用中。`
         : '',
       '确认已发放',
     ],

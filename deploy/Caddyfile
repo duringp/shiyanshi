@@ -1,4 +1,7 @@
 {$DOMAIN} {
   encode zstd gzip
-  reverse_proxy app:4173
+  reverse_proxy app:4173 {
+    # 覆盖客户端自带的同名头；应用需设置 TRUST_PROXY=1 才会采用。
+    header_up X-Real-IP {remote_host}
+  }
 }

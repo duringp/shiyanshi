@@ -9,7 +9,8 @@ const source = scripts.map(path => readFileSync(new URL('../'+path, import.meta.
 const app = source.join('\n');
 function setup() {
   const memory = new Map(),
-    session = new Map();
+    session = new Map(),
+    listeners = new Map();
   const storage = (m) => ({
     getItem: (k) => m.get(k) || null,
     setItem: (k, v) => m.set(k, String(v)),
@@ -24,6 +25,7 @@ function setup() {
     AbortController,
     FormData,
     TextEncoder,
+    URL,
     crypto: webcrypto,
     Uint8Array,
     setTimeout,
@@ -32,7 +34,10 @@ function setup() {
     localStorage: storage(memory),
     sessionStorage: storage(session),
     document: {
-      addEventListener() {},
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
       querySelector() {
         return { close() {}, open: false, innerHTML: '', append() {} };
       },
@@ -52,7 +57,7 @@ function setup() {
   source.forEach(script => vm.runInContext(script, context));
   const run = (code) => vm.runInContext(code, context);
   run("CONFIG.mode='mock';db=seed();sessionId='m1'");
-  return { run, context, memory };
+  return { run, context, memory, listeners };
 }
 test('种子库存总数、占用和成员状态一致', () => {
   const { run } = setup();
@@ -503,4 +508,107 @@ test('共用确认窗口保持撤销、发放、归还四条操作流程', async
     assert.equal(dialog.open,false);
     assert.equal(run(`db.${type.startsWith('leave')?'leaves':'loans'}.find(r=>r.id==='${id}').status`),status);
   }
+});
+
+test('日期、URL、分页、损坏快照与缺失资产引用容错', async () => {
+  const { run, dialog, context, memory } = setupTabSync();
+  assert.equal(run("inputDate('not-a-date')"), '');
+  assert.throws(() => run("parseDateInput('', '预计归还时间')"), /请填写有效的预计归还时间/);
+  assert.throws(() => run("parseDateInput('not-a-date', '开始时间')"), /请填写有效的开始时间/);
+  assert.throws(() => run("parseDateInput('20260-01-01T10:00', '比赛时间')"), /请填写有效的比赛时间/);
+
+  run("loanForm('EM-006')");
+  const loanDraft = new FormData();
+  loanDraft.set('assetIds', 'EM-006');
+  loanDraft.set('due', '');
+  loanDraft.set('purpose', '测试');
+  context.draft = loanDraft;
+  await assert.rejects(run('modalSubmit(draft)'), /请填写有效的预计归还时间/);
+
+  run('leaveForm()');
+  const leaveDraft = new FormData();
+  leaveDraft.set('start', 'invalid');
+  leaveDraft.set('end', run('date(2)'));
+  leaveDraft.set('reason', '事假');
+  context.draft = leaveDraft;
+  assert.throws(() => run('modalSubmit(draft)'), /请填写有效的开始时间/);
+
+  run('competitionForm()');
+  const compDraft = new FormData();
+  compDraft.set('name', '赛程测试');
+  compDraft.set('organizer', '实验室');
+  compDraft.set('level', '校级');
+  compDraft.set('location', 'A101');
+  compDraft.set('ownerId', 'm1');
+  compDraft.set('requirements', '规则');
+  compDraft.set('registrationStart', '');
+  compDraft.set('registrationEnd', run('date(2)'));
+  compDraft.set('start', run('date(3)'));
+  compDraft.set('end', run('date(4)'));
+  compDraft.set('stageTitle', '初赛');
+  compDraft.set('stageDate', run('date(3)'));
+  compDraft.set('stageDescription', '');
+  context.draft = compDraft;
+  await assert.rejects(run('modalSubmit(draft)'), /请填写有效的报名开始时间/);
+
+  assert.equal(run("isHttpURL('https://')"), false);
+  assert.equal(run("isHttpURL('http://user:pass@example.com')"), false);
+  assert.equal(run("isHttpURL('javascript:alert(1)')"), false);
+  assert.equal(run("isHttpURL('https://example.com/doc')"), true);
+  assert.equal(run("isHttpURL('http://localhost:8080/a')"), true);
+
+  for (const bad of ['0', '-2', 'NaN']) {
+    run(`page=${bad}`);
+    assert.equal(run('paginate([1,2,3]).rows.length'), 3);
+    assert.equal(run('page'), 1);
+  }
+
+  run('globalThis.loadedSnapshot=db');
+  const broken = JSON.parse(memory.get(run('DB_KEY')));
+  broken.members = [null];
+  memory.set(run('DB_KEY'), JSON.stringify(broken));
+  await assert.rejects(run('API.load()'), /数据格式无效/);
+  assert.equal(run('db===loadedSnapshot'), true);
+
+  run("db.loans.find(l=>l.id==='BR-2026-001').assetIds.push('MISSING-999')");
+  assert.ok(run('dashboard()').includes('工作台') || run('dashboard()').includes('实验室概览'));
+  run("db.loans.find(l=>l.id==='BR-2026-001').status='待确认归还'; returnForm('BR-2026-001')");
+  assert.equal(dialog.open, true);
+  assert.ok(dialog.innerHTML.includes('MISSING-999'));
+});
+
+test('API 模式 /workspace 401 恢复与表单防重复提交', async () => {
+  const { run, context, listeners } = setup();
+  context.fetch = async (url) => {
+    if (String(url).endsWith('/auth/me')) return { ok: true, status: 200, json: async () => ({ data: { id: 'm1' } }) };
+    return { ok: false, status: 401, json: async () => ({ message: '登录已过期' }) };
+  };
+  run("CONFIG.mode='api'");
+  await run('API.load()');
+  assert.equal(run('sessionId'), null);
+  assert.equal(run('db'), null);
+
+  let submitCalls = 0, releaseSubmit;
+  context.FormData = class { get() { return ''; } };
+  context.__onModalSubmit = () => new Promise((resolve) => {
+    submitCalls++;
+    releaseSubmit = resolve;
+  });
+  run('modalSubmit = (f) => __onModalSubmit(f)');
+  const button = { disabled: false, innerHTML: '保存提交', textContent: '保存提交' };
+  const submitEvent = {
+    target: { id: 'modal-form', querySelector: () => button },
+    preventDefault() {},
+  };
+  const submitListener = listeners.get('submit')[0];
+  const firstRun = submitListener(submitEvent);
+  assert.equal(button.disabled, true);
+  assert.equal(button.textContent, '正在保存…');
+  await submitListener(submitEvent);
+  assert.equal(submitCalls, 1);
+  assert.equal(button.textContent, '正在保存…');
+  releaseSubmit();
+  await firstRun;
+  assert.equal(button.disabled, false);
+  assert.equal(button.innerHTML, '保存提交');
 });

@@ -8,6 +8,8 @@ services:
       NODE_ENV: ${NODE_ENV:-development}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       APP_BASE_PATH: ${APP_BASE_PATH:-/}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
       HOST: 0.0.0.0
       PORT: 4173
       DATABASE_PATH: /app/data/lab.sqlite

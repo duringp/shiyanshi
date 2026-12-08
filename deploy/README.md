@@ -20,7 +20,10 @@ sudo -u xinzhan-lab env DATABASE_PATH=/var/lib/xinzhan-lab/lab.sqlite /opt/xinzh
 NODE_ENV=production
 PUBLIC_ORIGIN=https://119.91.63.248
 APP_BASE_PATH=/lab/
+TRUST_PROXY=1
 ```
+
+`TRUST_PROXY=1` 让登录限流按 Nginx 写入的 `X-Real-IP` 区分来源（否则所有请求都来自 127.0.0.1，全站共用一个计数），必须与更新后的 `nginx-lab.conf` 一起使用。
 
 在现有 HTTPS server 块中仅增加 `include /opt/xinzhan-lab/deploy/nginx-lab.conf;`，新入口为 `https://119.91.63.248/lab/`。前端使用相对 API 地址，自动请求 `/lab/api/`，不会调用 Sub2API 的 `/api/`。Cookie 名为 `lab_session` 且范围限定 `/lab/`。
 
@@ -66,6 +69,7 @@ ssh -L 4173:127.0.0.1:4173 <SSH用户>@119.91.63.248
 DOMAIN=lab.example.com
 PUBLIC_ORIGIN=https://lab.example.com
 NODE_ENV=production
+TRUST_PROXY=1
 ```
 
 `lab.example.com` 必须替换为自己的域名。确认服务器和腾讯云防火墙允许 TCP 80、443（数据库和 4173 不对公网开放），然后：
@@ -78,7 +82,7 @@ Caddy 负责申请 HTTPS 证书和反向代理。生产配置只接受 HTTPS 公
 
 ## 备份、恢复与升级
 
-服务每次启动及每 24 小时备份一次 SQLite，并对备份执行完整性检查。离线过久不会补做漏掉的每日备份。备份与主库目前在同一台机器，需定期复制到你控制的另一台设备；目前不自动清理旧备份，应检查磁盘容量。
+服务每次启动及每 24 小时备份一次 SQLite，并对备份执行完整性检查。离线过久不会补做漏掉的每日备份。备份与主库目前在同一台机器，需定期复制到你控制的另一台设备；新备份校验通过后自动清理旧的 `lab-*.sqlite`，默认保留最新 14 份（`BACKUP_KEEP`），`manual-*.sqlite` 手动备份不会被删除。
 
 ```sh
 docker compose exec app node server/admin.mjs backup

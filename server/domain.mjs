@@ -14,7 +14,9 @@ const pick = (record, fields) => Object.fromEntries(fields.map(key => [key, reco
 function text(data, key, max, required = false) {
   const value = data[key] ?? '';
   check(typeof value === 'string', `${key} 必须是文本`);
-  const clean = value.trim();
+  const normalized = value.replace(/\r\n?/g, '\n');
+  check(!/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(normalized), `${key} 包含无效控制字符`);
+  const clean = normalized.trim();
   check(clean.length <= max && (!required || clean.length), `${key} 不能为空或超过 ${max} 字符`);
   return clean;
 }
@@ -24,7 +26,9 @@ function fields(data, spec) {
 function date(data, key) {
   const value = text(data, key, 40, true);
   check(/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)), `${key} 必须是带时区的有效时间`);
-  return new Date(value).toISOString();
+  const parsed = new Date(value), year = parsed.getUTCFullYear();
+  check(year >= 1970 && year <= 9999, `${key} 年份超出有效范围`);
+  return parsed.toISOString();
 }
 function bool(data, key) { check(typeof data[key] === 'boolean', `${key} 必须为布尔值`); return data[key]; }
 function ids(data, key, required = false) {
@@ -74,6 +78,7 @@ export function workspaceFor(db, user) {
 
 // 调用方必须在 BEGIN IMMEDIATE 事务内读取、执行并保存；所有写入只取白名单字段。
 export function mutate(db, user, path, data) {
+  check(data && typeof data === 'object' && !Array.isArray(data), '请求必须是 JSON 对象');
   const [collection, recordId, operation] = path.split('/').filter(Boolean);
   const manager = () => check(['teacher', 'manager'].includes(user.role), '没有管理权限', 403);
   const find = (key, target) => { const record = db[key].find(r => r.id === target); check(record, '记录不存在', 404); return record; };
@@ -197,9 +202,14 @@ export function mutate(db, user, path, data) {
       check(['实验室', '校级', '省级', '国家级', '国际级'].includes(value.level), '比赛级别无效');
       const owner = find('members', value.ownerId); check(owner.active || c?.ownerId === owner.id, '比赛负责人已停用');
       for (const key of ['registrationStart', 'registrationEnd', 'start', 'end']) value[key] = date(data, key);
-      check(value.registrationStart < value.registrationEnd && value.registrationEnd <= value.start && value.start < value.end, '比赛日期顺序无效');
+      check(
+        Date.parse(value.registrationStart) < Date.parse(value.registrationEnd) &&
+        Date.parse(value.registrationEnd) <= Date.parse(value.start) &&
+        Date.parse(value.start) < Date.parse(value.end),
+        '比赛日期顺序无效',
+      );
       check(Array.isArray(data.stages) && data.stages.length >= 1 && data.stages.length <= 20, '需要 1–20 个比赛节点');
-      value.stages = data.stages.map(s => { check(s && typeof s === 'object' && !Array.isArray(s), '比赛节点无效'); return { ...fields(s, { title: 50, description: -200 }), at: date(s, 'at') }; }).sort((a, b) => a.at.localeCompare(b.at));
+      value.stages = data.stages.map(s => { check(s && typeof s === 'object' && !Array.isArray(s), '比赛节点无效'); return { ...fields(s, { title: 50, description: -200 }), at: date(s, 'at') }; }).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
       if (c) Object.assign(c, value, { updated: now() });
       else { const created = { ...value, id: id('COMP'), archived: false, created: now() }; db.competitions.push(created); response = { id: created.id }; }
       log(`${c ? '更新' : '新增'}比赛 ${value.name}`);

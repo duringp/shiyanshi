@@ -114,7 +114,13 @@ function competitionForm(id) {
       const data = cleanFields(Object.fromEntries([...f].filter(([k]) => !k.startsWith('stage'))));
       for (const key of ['name', 'organizer', 'location', 'requirements'])
         requirePermission(data[key], '请填写比赛名称、主办方、地点和参赛须知');
-      for (const key of ['registrationStart', 'registrationEnd', 'start', 'end']) data[key] = new Date(data[key]).toISOString();
+      const dateLabels = {
+        registrationStart: '报名开始时间',
+        registrationEnd: '报名截止时间',
+        start: '比赛开始时间',
+        end: '比赛结束时间',
+      };
+      for (const [key, label] of Object.entries(dateLabels)) data[key] = parseDateInput(data[key], label);
       requirePermission(Date.parse(data.registrationEnd) > Date.parse(data.registrationStart), '报名截止时间必须晚于报名开始');
       requirePermission(Date.parse(data.start) >= Date.parse(data.registrationEnd), '比赛开始时间不能早于报名截止');
       requirePermission(Date.parse(data.end) > Date.parse(data.start), '比赛结束时间必须晚于比赛开始');
@@ -127,7 +133,7 @@ function competitionForm(id) {
       data.stages = titles
         .map((title, i) => {
           requirePermission(title.trim(), '流程节点名称不能为空');
-          return { title: title.trim(), at: new Date(dates[i]).toISOString(), description: descriptions[i].trim() };
+          return { title: title.trim(), at: parseDateInput(dates[i], '流程节点时间'), description: descriptions[i].trim() };
         })
         .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
       await save(
