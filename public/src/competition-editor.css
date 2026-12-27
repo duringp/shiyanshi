@@ -1,0 +1,101 @@
+/* Share native panel, toolbar, form and dialog styling with the rest of the workspace. */
+.ca-mode-list > .panel { padding-inline: var(--ca-inset); }
+.ca-mode-list .competition-switch { padding: 12px 0 0; }
+.ca-mode-list .competition-switch button { font-size: var(--action-size); }
+.content .ca-mode-list :is(.toolbar,.pagination) { padding-inline: 0; }
+.ca-mode-list .competition-cards { padding: 0; gap: 0 clamp(24px, 4cqw, 66px); }
+.ca-mode-list .competition-cards .contest-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.ca-mode-list .contest-card h2 { font-size: clamp(16px, 1.5cqw, 19px); line-height: 1.45; }
+.ca-mode-list .contest-card .contest-summary { color: var(--muted); line-height: 1.7; font-size: 13px; }
+.ca-mode-list .contest-card .contest-meta { gap: 6px; margin: 15px 0; }
+.ca-mode-list .contest-meta span { display: grid; grid-template-columns: 75px 1fr; font-size: 12px; line-height: 1.7; }
+.ca-mode-list .contest-meta strong { margin: 0; color: var(--ink); }
+.ca-mode-list .contest-card[data-phase="报名中"] .contest-meta > div:nth-child(2) { order: 0; color: var(--ca-accent,#bb442e); }
+.ca-mode-list .contest-next {
+  margin: auto 0 0;
+  background: transparent;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ca-mode-list .contest-card > .row:last-child > span { font-size: 12px; }
+.ca-mode-list .contest-meta svg, :is(.ca-mode-list,#modal) .contest-category svg { display: none; }
+:is(.ca-mode-list,#modal) .contest-category { font-size: 12px; font-weight: 500; }
+@container ca (max-width: 735px) {
+  .ca-mode-list .competition-cards { grid-template-columns: 1fr; }
+  .content .ca-mode-list .competition-switch { padding-top: 5px; }
+}
+
+/* Detail and timeline */
+#modal:has(.contest-timeline) h1, .ca-mode-list .contest-card h2 { text-wrap: balance; }
+#modal:has(.contest-timeline) .detail-grid {
+  padding-block: 15px;
+  border-block: 1px solid var(--line);
+  line-height: 1.55;
+}
+#modal .contest-timeline .stage-item { border-left-color: var(--line); overflow-wrap: anywhere; }
+#modal .contest-timeline .stage-item:last-child { border-left-color: transparent; }
+#modal .contest-timeline strong { font-size: 14px; }
+#modal .contest-timeline :is(p,time,small) { font-size: 12px; color: var(--muted); }
+#modal .contest-timeline time { color: var(--ink); }
+#modal .contest-requirements {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 14px 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* Keep each month range and each precise milestone together in the editor. */
+.contest-editor .contest-date-preview {
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  margin-bottom: 16px;
+}
+.contest-editor > h3 { margin: 18px 0 12px; }
+.contest-editor .field { color: var(--ink); }
+.contest-editor .contest-extra summary { margin-block: 16px; cursor: pointer; }
+.contest-editor .contest-season {
+  margin-block: 20px;
+  padding-block: 16px 5px;
+  border-block: 1px solid var(--line);
+}
+.contest-editor .contest-season > h3 { margin-bottom: 14px; color: var(--blue); }
+.contest-editor .contest-section-heading { margin-top: 14px; flex-wrap: wrap; gap: 8px; }
+.contest-editor .contest-month-row,
+.contest-editor .stage-form-row {
+  background: #f6f8fa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 10px;
+}
+.contest-editor .contest-month-row { border-inline-start: 2px solid var(--blue-600); }
+.contest-editor .contest-month-row:has(option[value="estimate"]:checked) {
+  border-inline-start: 2px dashed var(--muted);
+}
+.contest-editor .contest-month-row > .row { margin-bottom: 9px; }
+.contest-editor .contest-month-row label { display: grid; min-width: 0; gap: 7px; }
+.contest-editor :is(.contest-month-row,.stage-form-row) .icon-btn svg { width: 16px; height: 16px; }
+.contest-editor :is(input,textarea,select) { min-width: 0; scroll-margin-top: 78px; }
+#modal .contest-editor .form-grid { gap: 12px; }
+#modal .contest-editor .field-hint { margin: 0; }
+#modal .contest-editor .privacy-note { margin: 8px 0 12px; color: var(--muted); }
+#modal .contest-editor [name="scheduleNote"] { min-height: 65px; }
+@media (max-width: 520px) {
+  .contest-editor .contest-month-row { padding: 10px; }
+  .contest-editor :is(.contest-month-row,.stage-form-row) .icon-btn { width: 40px; height: 40px; }
+}

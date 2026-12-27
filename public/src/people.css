@@ -1,0 +1,118 @@
+/* 成员详情和签到，局部规则避免更改其他页面统计区。 */
+.member-detail-layout .view-tabs {
+  position:sticky; top:0; z-index:3; background:var(--canvas,#f6f7fa);
+  display:flex; flex-wrap:wrap; overflow:visible; padding-block:6px;
+}
+.member-detail-layout .view-tabs .vt { padding:8px 12px; min-height:38px; }
+.member-detail-layout > .stats { gap:8px; }
+.member-detail-layout > .stats .stat { min-height:0; padding:12px 16px; }
+.member-detail-layout > .stats .stat-value { font-size:22px; }
+.member-detail-layout .people-task,.people-loan {
+  display:flex; align-items:center; gap:10px; padding:14px 16px; width:100%;
+  text-align:left; border-top:1px solid var(--line); color:var(--ink);
+}
+.people-task > span:first-child,.people-loan > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.people-task svg { width:15px; height:15px; }
+.people-task:hover { background:#f3f7fb; }
+.people-task small,.people-loan small,.people-log time { display:block; color:#53627a; font-size:12px; margin-top:5px; }
+.people-history > summary,.people-counts > summary { padding:12px 16px; cursor:pointer; color:#315581; font-size:13px; font-weight:600; }
+.people-history > summary { border-top:1px solid var(--line); }
+.people-empty,.people-milestone { font-size:13px; color:#53627a; padding:0 16px 16px; line-height:1.65; }
+.people-empty { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.people-empty span { flex:1 1 180px; }
+.people-log { padding:0 16px 16px; overflow-wrap:anywhere; }
+.people-log h3 { margin-top:16px; color:#53627a; font-size:13px; }
+.people-log > div,.people-log > details { padding-block:11px; border-bottom:1px solid var(--line); }
+.people-log summary { cursor:pointer; }
+.people-today { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:14px 18px; background:#edf4fd; border-radius:12px; border:1px solid #d5e4f6; }
+.people-today strong { color:#254672; font-size:15px; }
+.people-today p,.people-counts p { margin-top:4px; font-size:13px; color:#475b75; line-height:1.6; }
+.people-today > :last-child:not(div) { flex:none; }
+.people-counts { margin-block:-6px; }
+.people-counts > summary { padding:9px 2px; }
+.people-counts p { padding:0 2px 12px; }
+.people-attendance .checkin-grid { grid-template-columns:repeat(auto-fill,minmax(min(175px,100%),1fr)); }
+.people-attendance .checkin-photo { height:auto; aspect-ratio:8/5; overflow:hidden; }
+.people-attendance .checkin-photo img { width:100%; height:100%; object-fit:cover; }
+.people-attendance .checkin-card small { font-size:12px; }
+.people-attendance .checkin-card figcaption { padding:10px 12px; overflow-wrap:anywhere; }
+@media(max-width:940px) {
+  .member-detail-layout .view-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .member-detail-layout .view-tabs .vt { min-width:0; padding:8px 3px; font-size:13px; }
+  .member-detail-layout > .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--line); border-radius:12px; background:white; gap:0; }
+  .member-detail-layout > .directory-detail-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .member-detail-layout > .stats .stat { border:none; padding:12px 2px; display:grid; text-align:center; gap:4px; box-shadow:none; }
+  .member-detail-layout > .stats .stat-top { justify-content:center; font-size:12px; white-space:nowrap; }
+  .member-detail-layout > .stats .stat-value { font-size:19px; margin:0; }
+  .member-detail-layout > .stats :is(.stat-icon,.stat-foot) { display:none; }
+  .member-detail-layout .member-detail-columns { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .member-detail-layout .people-profile { order:-1; }
+  .member-detail-layout .profile-panel { margin:0; }
+  .people-today { flex-wrap:wrap; gap:9px; padding:12px; }
+  .people-attendance .checkin-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:700px) {
+  .member-detail-layout { height:auto; min-height:100%; overflow:visible; }
+  .member-detail-layout .page-heading { margin-bottom:10px; }
+  .member-detail-layout .view-tabs .vt { min-height:42px; }
+  .member-detail-layout .people-task,.people-loan { gap:7px; padding:13px 10px; }
+  .people-task svg { display:none; }
+  .people-attendance .toolbar { gap:8px; flex-wrap:wrap; }
+  .people-attendance .toolbar .search-field { min-width:0; flex:1 1 150px; }
+  .people-attendance .checkin-card figcaption { padding:9px; }
+}
+@media(max-width:360px) {
+  .member-detail-layout .view-tabs .vt { font-size:12px; }
+  .member-detail-layout .people-loan { flex-wrap:wrap; }
+  .member-detail-layout .people-loan > div { flex-basis:100%; }
+}
+
+
+.member-detail-layout .people-profile summary { cursor:pointer; min-height:46px; }
+.member-detail-layout .people-profile summary::after { content:'展开'; font-size:12px; margin-left:auto; color:#415e80; }
+.member-detail-layout .people-profile details[open] > summary::after { content:'收起'; }
+.member-detail-layout .people-profile details:not([open]) > summary { margin:0; }
+.member-detail-layout .people-profile details:not([open]) { padding-block:7px; }
+.member-detail-layout .member-profile-head { gap:8px; flex-wrap:wrap; }
+@media(max-width:760px) {
+  .member-detail-layout .people-profile .avatar { width:34px; height:34px; font-size:13px; white-space:nowrap; }
+  .member-detail-layout .people-profile summary { min-height:36px; }
+  .member-detail-layout .page-heading .controls-wrap { flex-wrap:wrap; }
+}
+
+.member-detail-layout .people-profile .avatar { white-space:nowrap; }
+
+/* 纳新与积分管理 */
+.recruit-status-filters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.recruit-status-filters button { padding:12px; display:grid; gap:6px; background:white; border:1px solid var(--line); border-radius:10px; text-align:left; color:#52647c; }
+.recruit-status-filters strong { font-size:21px; color:#1b283e; }
+.recruit-status-filters button[aria-pressed=true] { color:#244f88; background:#edf4fd; border-color:#6b90bf; }
+.recruit-position,.decision-summary,.points-preview { background:#edf4fd; color:#254672; padding:13px 16px; border-radius:10px; line-height:1.65; font-size:14px; }
+.recruit-position { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.recruit-position strong { margin-right:12px; }
+.decision-summary { display:block; margin-top:12px; }
+#modal-form .field[hidden] { display:none; }
+.points-preview { grid-column:1/-1; }
+.points-direction { border:none; padding:0; display:flex; gap:8px; }
+.points-direction legend { font-size:13px; margin-bottom:6px; }
+.points-direction label { display:flex; align-items:center; justify-content:center; gap:6px; min-height:40px; flex:1; border-radius:8px; border:1px solid var(--line); cursor:pointer; }
+.points-direction input { accent-color:#264d85; }
+.points-direction label:has(:checked) { color:#194d89; border-color:#819cc2; background:#edf4fd; }
+.points-direction label:last-child:has(:checked) { color:#932e28; border-color:#da968b; background:#fff0eb; }
+.points-example { display:block; margin-top:6px; color:#29588a; font-size:13px; }
+.points-rules .panel-head { position:sticky; top:0; background:#fff; z-index:2; flex:none; }
+.points-rules .points-changed { background:#f0f6fe; }
+.points-rules .rule-row { flex-wrap:wrap; gap:12px; }
+.points-rules .rule-row label { white-space:nowrap; }
+.points-rules .rule-row .rule-points { width:86px !important; }
+@media(max-width:700px) {
+  .recruit-status-filters { gap:4px; }
+  .recruit-status-filters button { padding:9px 2px; font-size:12px; text-align:center; }
+  .recruit-status-filters strong { font-size:18px; }
+  .recruit-ranking .lb-podium { display:none; }
+  .recruit-position { gap:4px; font-size:13px; }
+  .recruit-position strong { display:block; font-size:16px; }
+  .points-rules .rule-row { display:flex; flex-direction:column; align-items:stretch; }
+  .points-rules .rule-row > .row { justify-content:space-between; }
+  .points-adjust { grid-template-columns:minmax(0,1fr); }
+}

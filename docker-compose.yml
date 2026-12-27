@@ -1,0 +1,16 @@
+services:
+  lab-platform:
+    build: .
+    container_name: lab-platform
+    restart: unless-stopped
+    ports:
+      - "4188:4188"
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4188"
+      STORAGE_DIR: "/app/storage"
+    volumes:
+      # 所有数据库文件与上传的照片/视频/文档持久化在宿主机 ./storage 目录
+      - ./storage:/app/storage

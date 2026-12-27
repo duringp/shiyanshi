@@ -1,78 +1,114 @@
-# 芯栈 Lab · 实验室管理系统（基于js，已部署到阿里云云端）
+# 具身智能实验室 · 全栈官网与管理平台（完整可部署版）
 
-现已包含 Node.js 后端和 SQLite 数据库，默认通过同源相对地址 `./api` 访问（子目录部署自动使用 `/lab/api`）。老师、负责人、学生账号，以及模块、借还、请假、比赛与操作记录均由服务器保存；浏览器不保存正式账号密码或业务数据库。
+基于对 [https://wuyuan.me/](https://wuyuan.me/) 公开下发前端的 REA 静态分析与完整架构重建，保留原版官网与管理平台的全部页面、样式与交互，并实现了**完整、独立、可直接部署到自建服务器的全栈后端**（Node.js 原生 SQLite 数据库 + RSA-OAEP 加密认证 + 服务端 RBAC + SSE 实时推送 + 动态签到二维码 + 本地磁盘媒体/照片存储）。
 
-**已于 2026-10-26 部署到腾讯云：[打开云端系统](https://119.91.63.248/lab/)。** 正式账号和业务数据保存在服务器；本地运行的数据仍在本机。
+- **运行时零第三方依赖**：基于 Node.js 22.5+ / 24+ 内置 `node:sqlite`、`node:crypto`、`node:http`、`node:tls`，无需安装 MySQL/PostgreSQL/Redis 或编译 C++ 扩展。
+- **纯净空库启动**：默认首次启动仅初始化系统角色、导航配置、官网默认模板、初始招新批次和 **1 个系统管理员账号**，不包含原站业务数据库数据；业务记录与后续上传的照片全部持久化在你的服务器 `storage/` 目录中。
 
-## 本地启动
+## 快速启动
 
-需要 Node.js **24.13+**，无第三方运行时依赖，无需安装 npm 包。
+### 方式一：本地 / 服务器直接运行（推荐 Node.js 24+）
 
 ```sh
-npm run init-admin  # 创建首位 teacher 老师，终端仅显示一次随机密码
-npm start           # http://127.0.0.1:4173
-npm test            # 前端和后端集成测试
+cp .env.example .env
+# 建议编辑 .env 修改初始管理员密码、HOST=0.0.0.0、BASE_URL=https://你的域名
+npm start
 ```
 
-初始化只有一位老师、空业务数据，不自动创建原演示账号或示例比赛。老师登录后在“成员管理”创建老师、负责人和学生账号。在“个人中心”可修改自己的密码，修改后所有设备会话失效。再次运行初始化不会覆盖现有数据。
+- 官网首页：`http://127.0.0.1:4188/`
+- 管理平台：`http://127.0.0.1:4188/login/`
+- 招新报名：`http://127.0.0.1:4188/login/#register`
+- 健康检查：`http://127.0.0.1:4188/api/health`
 
-如需指定初始化账号和姓名，可设置 `ADMIN_USERNAME`、`ADMIN_NAME` 环境变量。不要把真实密码写进代码或提交到 Git。可复制 `.env.example` 为 `.env` 配置端口和数据库路径。
+如需在测试环境预置少量示例账号与器材，可运行：`npm run start:demo`（即 `SEED_DEMO=1 npm start`）。
 
-数据库默认位于 `data/lab.sqlite`，启动备份及每日备份位于 `data/backups/`（自动备份默认保留最新 14 份，可用 `BACKUP_KEEP` 调整，手动备份不清理），这些路径已被 Git 忽略。启动脚本为 Node 后端，不能再使用 Python 静态服务器代替。
+### 方式二：Docker Compose 一键部署到服务器
 
-## 云服务器部署
+```sh
+cp .env.example .env
+# 在 .env 中设置 BASE_URL、INIT_ADMIN_PASSWORD、TRUST_PROXY=1、COOKIE_SECURE=1
+docker compose up -d --build
+```
 
-目标服务器为 `119.91.63.248`，应用目录 `/opt/xinzhan-lab`，数据库 `/var/lib/xinzhan-lab/lab.sqlite`。使用独立 Node.js v24.22.1 运行包、系统用户及 `xinzhan-lab.service`，开机自动启动。完整运维步骤见[腾讯云部署指南](deploy/README.md)。
+Nginx HTTPS 反代（含 SSE `/events` 无缓冲配置与 120MB 上传上限）参考 [deploy/nginx.conf.example](deploy/nginx.conf.example)。
 
-现有 Nginx 将 `/lab/` 转发到本机 4173；原 Sub2API 继续使用自己的目录、容器、数据库和 8080 端口。两者共用已有 HTTPS 证书，新系统没有额外开放公网端口。
+## 初始管理员账号
 
-初始老师用户名为 `teacher`，随机初始密码及访问地址保存在项目根目录 `云端登录信息.txt`（仅本机、已忽略 Git）。其他正式账号由老师在成员管理创建。
+首次空数据库启动时自动创建唯一初始管理员（可在 `.env` 中通过 `INIT_ADMIN_*` 自定义）：
 
-## 功能与权限
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `INIT_ADMIN_USER` | `teacher` | 初始管理员用户名（具备 `superadmin` + `teacher` 全权限） |
+| `INIT_ADMIN_PASSWORD` | `Lab@123456` | 初始密码，首次上线后请在「个人中心」修改 |
+| `INIT_ADMIN_NAME` | `系统管理员` | 显示名称 |
 
-| 功能 | 指导老师 | 负责人 | 学生 / 普通成员 |
-| --- | --- | --- | --- |
-| 查看成员公开状态、库存及比赛 | 可以 | 可以 | 可以 |
-| 创建和管理账号 | 各角色，不能修改自身角色 | 仅普通成员 | 不可以 |
-| 修改个人资料、状态、密码 | 本人 | 本人 | 本人 |
-| 管理资产、维修、报废及比赛 | 可以 | 可以 | 不可以 |
-| 提交借用 / 请假、申请归还 | 本人 | 本人 | 本人 |
-| 审批、发放、验收 | 他人 | 他人且为普通成员 | 不可以 |
+## 照片与媒体存储说明（全部保存在你的服务器）
 
-服务端强制执行权限、字段和状态校验，不依赖浏览器隐藏按钮。请假原因、审批意见、联系方式、他人借用用途按角色裁剪。密码通过随机盐加 scrypt 哈希保存，不回传给浏览器。
-
-借用流程：待审批 → 待发放 → 使用中 → 待确认归还 → 已归还。审批不占库存，发放时检查并占用；归还申请不释放库存，整单验收后释放，损坏设备进入维修。状态、维修记录与日志同一事务提交，防止多人同时发放同一设备。
-
-请假通过后在有效时段自动覆盖工作状态，结束后恢复成员自己设置的状态。页面空闲时每 30 秒从服务器同步，编辑表单时暂缓自动同步；这不是即时消息推送。
-
-## 数据与访问保护
-
-- 正式登录使用 HttpOnly Cookie，12 小时到期；HTTPS 生产模式加 Secure。
-- 登录错误按账号和连接来源限流，限制记录持久保存。经 Nginx / Caddy 反代时设 `TRUST_PROXY=1`，按代理写入的 `X-Real-IP` 区分来源；直连部署保持默认 `0`。
-- 修改密码时“当前密码”每账号 15 分钟内最多错 5 次。
-- 写接口需要同源校验和 `X-Lab-Request: 1`，不接受浏览器跨站写入。
-- 修改密码、账号角色、登录账号或停用账号会撤销相关会话。
-- 静态资源采用允许列表，数据库、备份、环境文件、Git 和后端代码不能通过网页下载。
-- 服务启动和每 24 小时创建经完整性检查的备份；同机备份需要另行复制到异地。
-
-## 结构
+所有通过网页上传或替换的照片、视频、头像和附件均持久化在 `STORAGE_DIR`（默认 `./storage`）下，按业务分类存放，方便你备份、迁移或直接用 Nginx 加速：
 
 ```text
-src/                  原有前端界面，默认 API 模式
-server/domain.mjs     字段、权限、状态流转、隐私裁剪
-server/store.mjs      SQLite 事务、密码哈希、备份
-server/app.mjs        HTTP、Cookie、登录、API、静态资源
-server/index.mjs      服务入口与每日备份
-server/admin.mjs      首位老师初始化及手动备份
-compose.yaml          持久卷和可选 HTTPS 入口
-deploy/               systemd、Nginx、可选 Caddy 与部署说明
-tests/                业务与 HTTP 集成测试
+storage/
+  lab.sqlite                           SQLite 完整业务数据库（WAL 模式）
+  media/
+    public/homepage/                   官网首页替换后的轮播图、视频、原图（支持重新裁剪）
+    public/homepage/works/             官网作品集照片
+    public/homepage/avatars/           官网团队展示头像
+    public/homepage/docs/              官网招新报名材料（PDF/DOC/DOCX）
+    assets/                            硬件模块实物照片（需登录访问）
+    checkins/                          实验室打卡照片（需登录访问）
+    tasks/                             任务附件与示例图/视频（需登录访问）
+    levels/                            技能关卡示例视频与作品提交（需登录访问）
+    forum/                             社区帖子与需求板图片/视频/文件（分片上传，需登录访问）
+    reminders/                         登录提醒附件（需登录访问）
 ```
 
-[接口契约](API.md) · [验证记录](TEST-REPORT.md)
+- 官网首次启动时，如未在后台替换图片，会自动回退展示 `public/assets/` 与 `public/media/public/` 中的默认素材；在管理平台「主页管理」上传你自己的照片后，会保存到 `storage/media/public/homepage/` 并立即生效，且支持一键恢复默认。
+- 私有业务媒体（`/media/forum/`、`/media/assets/`、`/media/checkins/` 等）均受服务端登录态鉴权保护，不会裸露给未登录访客。
 
-原 `src/seed.js` 和 `测试账号.txt` 只保留用于离线演示回归，正式服务器不分发种子数据或测试账号文件；其中旧密码不能登录正式数据库。已有浏览器演示数据不会自动导入，以免把示例账号和记录混入正式环境。若此前录入了真实资料，需单独确认并迁移。
+## 已完整实现的系统模块
 
-## 当前边界
+- **官网展示与 CMS**：首屏视频/竖版适配、短片播放灯箱、作品轮播、瀑布流作品集、团队履历、招新状态实时联动、后台实时预览（`?preview=1`）、文案/图片裁剪/焦点构图/作品/团队/报名材料管理与恢复默认。
+- **认证与权限体系**：RSA-OAEP 密码传输加密（`/api/auth/pubkey`）、scrypt 随机盐密码哈希、HttpOnly 数据库会话、细粒度 RBAC 权限矩阵、自定义角色、成员特例覆盖、动态侧边栏导航配置、乐观锁冲突检测、登录日志与操作审计日志。
+- **成员与硬件资产**：成员全生命周期管理、成员目录、成员个人主页与收藏、硬件模块录入/照片上传/维修/报废、借用审批→发放→归还申请→验收完整状态机、请假审批与销假。
+- **任务、比赛与技能关卡**：任务看板/批量派发/成果提交/验收评分/附件上传、比赛日历/统计/参赛意向、技能关卡连线图/全局与单关示例视频/作品提交审核/首通星级与经验等级成长档案。
+- **招新考核系统**：招新批次管理（定时开放/截止/结束/历史归档）、自助报名与往期重报、领板确认/48小时倒计时/延期/定档转正、考核排行榜。
+- **打卡与实验室大厅（实时推送）**：动态轮换签到码 + 原生 SVG 二维码（支持手机扫码带 `?c=` 直达）、拍照打卡与签退、自定义实验室网格布局、入座/在岗状态/人物形象/气泡/大厅聊天，并通过内置 **SSE 推送服务**（`/api/push/ticket` + `/events`）实时同步给所有在线成员。
+- **实验室社区与需求板**：富文本 Markdown + Mermaid 流程图本地沙箱渲染、5MB 分片上传大文件、图文混排与宽度缩放、嵌套评论回复、点赞/转发/关注、多收藏夹管理、举报与社区禁言管理、需求收集板与 AI 需求简报。
+- **通知、提醒、助手与集成**：统一未读红点与待审核队列、公告管理、平台更新公告（支持定时发布与已读统计）、登录强提醒与回执统计、全局搜索（`Ctrl/⌘ + K`）、积分规则与排行趋势、OpenAI/DeepSeek 兼容智能体助手（未配置 Key 时自动回退内置数据规则助手）、原生 SMTP 邮件通知（SSL/STARTTLS）、只读 API 令牌与 `/api/openapi/{assets,loans,tasks}`、全模块 CSV 导出。
 
-单服务器、小型实验室场景，SQLite 内保存事务化业务快照。尚未提供账号找回、管理员重置密码、附件、在线报名和邮件通知。已完成公网 HTTPS 与真实老师登录验证；详见验证记录。
+## 目录结构
+
+```text
+server.mjs                HTTP/SSE 主服务入口（静态文件、HTTP Range 视频流、私有/公开媒体鉴权）
+server/
+  config.mjs              环境变量与路径加载（内置 .env 读取）
+  db.mjs                  node:sqlite 数据库初始化（50 张表 + 索引 + 默认系统配置）
+  auth.mjs                RSA-OAEP 解密、scrypt 哈希、Cookie 会话、RBAC 与 Bearer 令牌
+  push.mjs                SSE 实时推送中心（/api/push/ticket + /events）
+  qr.mjs                  纯 JS ISO/IEC 18004 二维码 SVG 生成器与滚动签到码引擎
+  markdown.mjs            防 XSS Markdown 渲染器（保留社区图宽标注与 Mermaid 代码块）
+  mailer.mjs              零依赖原生 Node TLS/STARTTLS SMTP 客户端与规则触发器
+  llm.mjs                 OpenAI/DeepSeek 兼容接口封装与本地规则助手降级
+  workspace.mjs           完整 /api/workspace 快照、待办聚合、未读统计与等级计算
+  routes/                 11 个业务路由模块（覆盖全部前端接口）
+public/                   最新采集的官网与管理平台前端源码（含本地 Mermaid 沙箱与静态素材）
+deploy/nginx.conf.example Nginx 反向代理参考配置
+Dockerfile                Node 24 精简镜像构建文件
+docker-compose.yml        持久化挂载 ./storage 的编排文件
+tests/e2e-full.mjs        全栈端到端自动化验收脚本（独立临时目录，不污染线上数据）
+```
+
+## 自动化测试
+
+运行完整全栈自动化测试（自动拉起临时隔离实例 + Playwright 驱动本机 Chrome 验证全部页面、API、SSE 实时推送、文件上传及重启持久化）：
+
+```sh
+npm ci
+npm test
+```
+
+测试报告输出至 `test-results/e2e-full.json`，页面截图输出至 `test-results/*.png`。
+
+## 来源与说明
+
+前端公开文件采集及 REA 静态分析元数据见 [docs/PROVENANCE.md](docs/PROVENANCE.md) 与 [docs/source-manifest.json](docs/source-manifest.json)。原站品牌标识及公开展示素材保持原有权属，建议部署上线前在「主页管理」中替换为你的服务器照片与实验室文案。

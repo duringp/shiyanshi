@@ -1,0 +1,103 @@
+/* Work queues stay scannable. Narrow boards show one selected phase. */
+.task-workspace .view-tabs, .task-detail-page .view-tabs, .competition-switch {
+  display: flex; flex-flow: row nowrap; align-items: center; min-width: 0;
+  max-width: 100%; overflow-x: auto; flex-shrink: 0; white-space: nowrap;
+  scrollbar-width: thin; overscroll-behavior-inline: contain;
+}
+.task-switch { display: none; }
+.competition-switch { gap: 6px; padding: 12px 16px; }
+.competition-switch button, .task-switch button {
+  min-height: 38px; padding: 6px 12px; border-radius: 8px; font-size: 14px;
+  color: var(--muted); white-space: nowrap; flex-shrink: 0;
+}
+.competition-switch button[aria-pressed=true], .task-switch button[aria-pressed=true] {
+  background: var(--blue-soft); color: var(--blue); font-weight: 650;
+}
+.competition-switch b, .task-switch span { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.task-workspace .task-col-head { position: sticky; top: 0; z-index: 1; background: white; }
+.task-workspace .task-col { min-width: 0; }
+.task-workspace .task-card { padding: 13px; flex-shrink: 0; overflow-wrap: anywhere; }
+.task-workspace .task-card h4 { font-size: 15px; line-height: 1.5; }
+.task-workspace .task-card p {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.task-workspace .task-card .row, .task-card-foot, .task-detail-actions { flex-wrap: wrap; }
+.task-workspace .task-card-foot button, .task-col-more { min-height: 36px; font-size: 13px; }
+.task-workspace .task-card-foot :is([data-action=task-submit],[data-action=task-review]) {
+  background: var(--blue-soft); color: var(--blue); padding-inline: 10px; border-radius: 6px;
+}
+.task-newly-created { border-color: var(--blue); box-shadow: inset 3px 0 var(--blue); }
+.content .task-detail-page.page-fit { display: block; overflow-y: auto; overscroll-behavior-y: contain; }
+.content .task-detail-page.page-fit > :is(.panel,.tab-panel,.tab-panel > .tab-body) {
+  display: block; min-height: 0; margin-bottom: 14px; overflow: visible;
+}
+.task-detail-page .tab-panel > .tab-body { display: block; overflow: visible; }
+.task-detail-page .task-detail-head { padding: clamp(14px,2vw,24px); }
+.task-detail-page :is(h1,.note-text,.task-desc,.detail-grid dd) { overflow-wrap: anywhere; }
+.task-detail-page .note-text, .task-detail-page .task-desc { font-size: 14px; line-height: 1.7; }
+.task-detail-page .task-detail-actions:empty { display: none; }
+.task-detail-page .full-log { max-height: none; }
+.task-material-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 0 18px; }
+.task-material-actions > span { margin-inline-end: auto; font-weight: 600; }
+.task-file-field, .task-options, .contest-extra, .contest-editor > h3 { margin-block: 16px 10px; }
+.task-options > summary, .contest-extra > summary {
+  padding: 12px; background: var(--canvas); border-radius: 8px; color: var(--blue); cursor: pointer; font-weight: 600;
+}
+.task-options[open] > summary, .contest-extra[open] > summary { margin-bottom: 14px; }
+.task-file-preview { display: grid; gap: 10px; }
+.task-file-item {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center;
+  padding: 10px 12px; border-radius: 8px; background: var(--canvas); font-size: 13px; overflow-wrap: anywhere;
+}
+.task-file-item video { width: 100%; grid-column: 1 / -1; max-height: 230px; background: #242932; border-radius: 6px; }
+.task-file-note { font-size: 13px; color: #77502b; }
+.task-file-note:empty, .task-file-preview:empty { display: none; }
+#modal-form:has(.task-file-preview) .upload-status { position: sticky; bottom: 0; background: white; padding: 12px; }
+.competition-workspace .contest-card[data-phase="报名中"] { border-color: #c2d7cf; }
+.competition-workspace .contest-card > .row { gap: 8px; flex-wrap: wrap; }
+.competition-workspace .contest-card h2 { font-size: 18px; overflow-wrap: anywhere; }
+.competition-workspace .contest-card .contest-meta { gap: 10px; }
+.contest-card[data-phase="报名中"] .contest-meta > div:nth-child(2) { order: -1; color: #7b4b16; }
+.contest-card .cd-badge, .contest-card .contest-meta strong { font-size: 13px; }
+.contest-card .cd-badge.urgent, #modal .cd-badge.urgent { color: #804a10; background: #fdf0d8; }
+.contest-guide-label { margin: 18px 0 10px; }
+.contest-date-preview {
+  position: sticky; z-index: 2; top: 0; margin: 0;
+  padding: 12px; background: var(--blue-soft); color: var(--blue); border-radius: 8px; line-height: 1.6;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.contest-editor .stage-form-row { padding: 12px; }
+@media (max-width: 900px) {
+  .task-workspace .task-switch { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .task-switch button { display: grid; justify-items: center; gap: 3px; padding: 5px 0; font-size: 13px; }
+  .task-switch span { margin: 0; }
+  .task-workspace .task-col:not(.is-current), .task-workspace .task-col-head { display: none; }
+  .task-workspace .task-board-cols { grid-template-columns: minmax(0,1fr); }
+  .task-workspace .task-card-foot button,.task-workspace .task-col-more { min-height: 42px; }
+  .task-switch, .task-workspace .view-tabs { flex-shrink: 0; }
+}
+@media (max-width:760px) {
+  .task-workspace .task-board { padding: 10px; }
+  .task-detail-page .tab-panel .view-tabs { padding-inline: 0; gap: 2px; }
+  .task-detail-page .view-tabs .vt, .task-workspace .view-tabs .vt { min-height: 40px; flex-shrink: 0; padding-inline: 10px; }
+  .task-detail-page .view-tabs .vt { flex: 1; padding-inline: 5px; font-size: 13px; }
+  .task-detail-page .view-tabs [data-id=note]:not(.active) { font-weight: 400; }
+  .content .task-detail-page.page-fit { overflow: visible; }
+  .mu-main .content .task-detail-page.page-fit { overflow-y: auto; }
+  .competition-workspace .competition-switch { padding: 8px; }
+  .competition-workspace .toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; padding: 10px; }
+  .competition-workspace .toolbar .search-field { min-width: 0; width: 100%; }
+  .competition-workspace .toolbar select { min-width: 0; max-width: 104px; }
+  .competition-workspace .toolbar .text-btn { grid-column: 1 / -1; justify-self: end; }
+  .competition-workspace .competition-cards { padding: 10px; }
+  .competition-workspace .contest-card { padding: 12px; }
+  .contest-editor :is(input,select,textarea) { min-width: 0; max-width: 100%; scroll-margin-top: 76px; }
+}
+
+@media (min-width:351px) {
+  .main:has(.topbar .back-link[data-view=tasks]) .task-detail-page > .page-heading [data-view=tasks] { display:none; }
+}
+.content .task-workspace .task-card .text-btn { min-height: 36px; }
+@media (max-width:900px) {
+  .content .task-workspace .task-card .text-btn { min-height: 42px; }
+}

@@ -1,0 +1,317 @@
+{
+  "source": "https://wuyuan.me/",
+  "scope": "Public homepage resources explicitly referenced in public API and archived HTML/CSS/JS; excludes authenticated data.",
+  "assets": [
+    {
+      "path": "/assets/audio/bgm.mp3",
+      "url": "https://wuyuan.me/assets/audio/bgm.mp3",
+      "status": "downloaded",
+      "bytes": 2434762,
+      "sha256": "08de561ef94ca3958d1a82c12d0c62d3529245a11c2d5c067fa61c70ae519621"
+    },
+    {
+      "path": "/assets/img/build.webp",
+      "url": "https://wuyuan.me/assets/img/build.webp",
+      "status": "downloaded",
+      "bytes": 112110,
+      "sha256": "bb1421c108f046ac7820f999bf851c4ea6dd3977020c1af22b9e97c89c4a02f4"
+    },
+    {
+      "path": "/assets/img/classroom-portrait.webp",
+      "url": "https://wuyuan.me/assets/img/classroom-portrait.webp",
+      "status": "downloaded",
+      "bytes": 26990,
+      "sha256": "3f4fd819e5d17773d4f1e1408413e4f6378a126ebba151bf0273015d1fcda98b"
+    },
+    {
+      "path": "/assets/img/classroom.webp",
+      "url": "https://wuyuan.me/assets/img/classroom.webp",
+      "status": "downloaded",
+      "bytes": 30640,
+      "sha256": "640d0f560a564b1c5e836b822d0c685c602c7c0b0f3d21c85e6fc1b46e492144"
+    },
+    {
+      "path": "/assets/img/demo-car.webp",
+      "url": "https://wuyuan.me/assets/img/demo-car.webp",
+      "status": "downloaded",
+      "bytes": 86650,
+      "sha256": "bbb12ed264a924d86b3e6ce9bd2a9b212e2d1c56abd53f002c4df5e0a97baa5e"
+    },
+    {
+      "path": "/assets/img/demo-drone-nav.webp",
+      "url": "https://wuyuan.me/assets/img/demo-drone-nav.webp",
+      "status": "downloaded",
+      "bytes": 68552,
+      "sha256": "c89ccdb60267bae41c351968c6eb8c1a50962668168199dc5e146f8025c5657b"
+    },
+    {
+      "path": "/assets/img/demo-edc.webp",
+      "url": "https://wuyuan.me/assets/img/demo-edc.webp",
+      "status": "downloaded",
+      "bytes": 133054,
+      "sha256": "8d7e707123415adf1771e02bb870d8cd0dd1e0bf290bc4cdd5820e2759c1474d"
+    },
+    {
+      "path": "/assets/img/demo-flight-ctrl.webp",
+      "url": "https://wuyuan.me/assets/img/demo-flight-ctrl.webp",
+      "status": "downloaded",
+      "bytes": 26376,
+      "sha256": "f8f0407e2e19034f488044b039998cd67961726e65265a349597b380601c3ef1"
+    },
+    {
+      "path": "/assets/img/demo-iot.webp",
+      "url": "https://wuyuan.me/assets/img/demo-iot.webp",
+      "status": "downloaded",
+      "bytes": 158450,
+      "sha256": "fda921278ab81e4c10016e93fec86ff1cdbb0c4968a27c7cf56cc0c32f898192"
+    },
+    {
+      "path": "/assets/img/hero.webp",
+      "url": "https://wuyuan.me/assets/img/hero.webp",
+      "status": "downloaded",
+      "bytes": 116840,
+      "sha256": "044af85a8ca331aefabc4ef365c1af5766eb351241518b88f066147c9d8807dd"
+    },
+    {
+      "path": "/assets/img/join.webp",
+      "url": "https://wuyuan.me/assets/img/join.webp",
+      "status": "downloaded",
+      "bytes": 69782,
+      "sha256": "40148eb5480b87ad1df8b08d49f778faa02cefff68eb80bb6f89ca4c783934e1"
+    },
+    {
+      "path": "/assets/img/news-1.webp",
+      "url": "https://wuyuan.me/assets/img/news-1.webp",
+      "status": "downloaded",
+      "bytes": 154150,
+      "sha256": "79ab0394d60a30b544c92229e66177b6fe1bda85fee83fa064d609867556bb11"
+    },
+    {
+      "path": "/assets/img/news-2.webp",
+      "url": "https://wuyuan.me/assets/img/news-2.webp",
+      "status": "downloaded",
+      "bytes": 168576,
+      "sha256": "bebcdc81ab17c078fa65b81a182bc4855e63ce6ca1ecc6a5a237320c7e7f9e80"
+    },
+    {
+      "path": "/assets/img/news-3.webp",
+      "url": "https://wuyuan.me/assets/img/news-3.webp",
+      "status": "downloaded",
+      "bytes": 159184,
+      "sha256": "878a7468dd42d85c2c3e69e7430759bd1c6b294ed77303c71b8316398de5b357"
+    },
+    {
+      "path": "/assets/img/qrcode.png",
+      "url": "https://wuyuan.me/assets/img/qrcode.png",
+      "status": "downloaded",
+      "bytes": 148522,
+      "sha256": "f0cad6d3289f04e7511db39c2fc5802f7b70e008d75b219123421f8b161fac1e"
+    },
+    {
+      "path": "/assets/img/school-badge.png",
+      "url": "https://wuyuan.me/assets/img/school-badge.png",
+      "status": "downloaded",
+      "bytes": 5033,
+      "sha256": "a7f5a26125af1afc1bdeb2cf95fe705ccc01ead9332d674bc6880d664a03675e"
+    },
+    {
+      "path": "/assets/img/school-logo.png",
+      "url": "https://wuyuan.me/assets/img/school-logo.png",
+      "status": "downloaded",
+      "bytes": 13589,
+      "sha256": "f90bafc2f68e8f8724feb48c1e77b792df590d8b81971a3b72c44f9544192590"
+    },
+    {
+      "path": "/assets/img/uav-nav.webp",
+      "url": "https://wuyuan.me/assets/img/uav-nav.webp",
+      "status": "downloaded",
+      "bytes": 79270,
+      "sha256": "456711bd5575d3dab00a8356a8851567f3e4d2272829b8e2d1580fd12a62d323"
+    },
+    {
+      "path": "/assets/img/work-01.webp",
+      "url": "https://wuyuan.me/assets/img/work-01.webp",
+      "status": "downloaded",
+      "bytes": 48702,
+      "sha256": "3671b61418252aa76d5054d66e0adbc9db15517516d7a9dd34b6499f52420c10"
+    },
+    {
+      "path": "/assets/img/work-02.webp",
+      "url": "https://wuyuan.me/assets/img/work-02.webp",
+      "status": "downloaded",
+      "bytes": 95060,
+      "sha256": "484871bf9722c1fe647341ad0cd818126717629e40e60b255cffeb9541dcc4b4"
+    },
+    {
+      "path": "/assets/img/work-03.webp",
+      "url": "https://wuyuan.me/assets/img/work-03.webp",
+      "status": "downloaded",
+      "bytes": 44666,
+      "sha256": "76673b2c11e34d3b0c606c37a7cfd1a5ea5c6d88a915aea51f18586ca7c52022"
+    },
+    {
+      "path": "/assets/img/work-04.webp",
+      "url": "https://wuyuan.me/assets/img/work-04.webp",
+      "status": "downloaded",
+      "bytes": 132352,
+      "sha256": "fa30b512b1107b9c492762376c63904dda282460e7f30c861da3b9c7ce2b479b"
+    },
+    {
+      "path": "/assets/img/work-05.webp",
+      "url": "https://wuyuan.me/assets/img/work-05.webp",
+      "status": "downloaded",
+      "bytes": 50420,
+      "sha256": "8cc324ef8d939c0ee139f8b23ab0ecf87f5b2112237c287dc9e13430f1e5731d"
+    },
+    {
+      "path": "/assets/img/work-06.webp",
+      "url": "https://wuyuan.me/assets/img/work-06.webp",
+      "status": "downloaded",
+      "bytes": 83668,
+      "sha256": "8cd5b6da93465a326af2d7a86f1560c64c89c4dc0aab1da051cce778e91b281d"
+    },
+    {
+      "path": "/assets/img/work-07.webp",
+      "url": "https://wuyuan.me/assets/img/work-07.webp",
+      "status": "downloaded",
+      "bytes": 92750,
+      "sha256": "33b668491a420313321fad0e07d4385fc897416f985ec4421c7c4ce3b50ad9aa"
+    },
+    {
+      "path": "/assets/img/work-08.webp",
+      "url": "https://wuyuan.me/assets/img/work-08.webp",
+      "status": "downloaded",
+      "bytes": 117826,
+      "sha256": "a86e09a09e8e504775899411677ca7b92e8dbf4133f70b0b9b808097e15ab02d"
+    },
+    {
+      "path": "/assets/video/classroom-portrait.mp4",
+      "url": "https://wuyuan.me/assets/video/classroom-portrait.mp4",
+      "status": "downloaded",
+      "bytes": 22226963,
+      "sha256": "676001e95a3691404df169ebb496dd8c945da53b52125e0345944a8aaedd4ec3"
+    },
+    {
+      "path": "/assets/video/classroom.mp4",
+      "url": "https://wuyuan.me/assets/video/classroom.mp4",
+      "status": "downloaded",
+      "bytes": 28013895,
+      "sha256": "84ba2138916e8e35ee5897beb541f07022a797599e8f7d184e600534405f34ca"
+    },
+    {
+      "path": "/assets/video/hero.mp4",
+      "url": "https://wuyuan.me/assets/video/hero.mp4",
+      "status": "downloaded",
+      "bytes": 1380544,
+      "sha256": "e3a667a4da7c46bd19d19a647f5de9adfeced8cac2378d6516498b121b82d372"
+    },
+    {
+      "path": "/media/public/homepage/202609/083592d644149c1e972f2eaaab8ae72f.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/083592d644149c1e972f2eaaab8ae72f.mp4",
+      "status": "downloaded",
+      "bytes": 1598371,
+      "sha256": "2cad63155ac978456a8378f01f2cb8340ac381bf4fa4c71e15c5c5b38448ec5e"
+    },
+    {
+      "path": "/media/public/homepage/202609/VID_20260924_200242.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/VID_20260924_200242.mp4",
+      "status": "downloaded",
+      "bytes": 9105989,
+      "sha256": "badfa705417d16901f8eff2579bb85f0c89e9ef575afe86ce6d9c12f1b8e6d2d"
+    },
+    {
+      "path": "/media/public/homepage/202609/VID_20260928_185301.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/VID_20260928_185301.mp4",
+      "status": "downloaded",
+      "bytes": 1989682,
+      "sha256": "a593124cd9d40bb06c44cd6136e3084790cf832ebfb353040fe31f8146505eaa"
+    },
+    {
+      "path": "/media/public/homepage/202609/VID_20260929_023548.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/VID_20260929_023548.mp4",
+      "status": "downloaded",
+      "bytes": 1586424,
+      "sha256": "8a32865bb6994c4964c952cebafb41a92f3cbad9934a2e61b9a4b8d7e7e269ab"
+    },
+    {
+      "path": "/media/public/homepage/202609/avatar.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/avatar.webp",
+      "status": "downloaded",
+      "bytes": 101530,
+      "sha256": "1c6b9698e16d342f744726b56a5fb88ad55eabd7fed373a82ec74f37a1e26564"
+    },
+    {
+      "path": "/media/public/homepage/202609/lv_0_20260924200941.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/lv_0_20260924200941.mp4",
+      "status": "downloaded",
+      "bytes": 1889497,
+      "sha256": "5f290450ceda0eac3f5d5540e8fa3fd3a55af94676e796ab88b93c7a1d6f9882"
+    },
+    {
+      "path": "/media/public/homepage/202609/lv_0_20260929022911.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/lv_0_20260929022911.mp4",
+      "status": "downloaded",
+      "bytes": 1601188,
+      "sha256": "e07179827bd40fec4b099f8b65c1d8ba9d9df4304762783a840cea594605a09e"
+    },
+    {
+      "path": "/media/public/homepage/202609/pcb板.png",
+      "url": "https://wuyuan.me/media/public/homepage/202609/pcb%E6%9D%BF.png",
+      "status": "downloaded",
+      "bytes": 437582,
+      "sha256": "9515dfecf1a5607af086ecae277f928fd6ae21f5b3a007f06901c1d6066be533"
+    },
+    {
+      "path": "/media/public/homepage/202609/work.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/work.webp",
+      "status": "downloaded",
+      "bytes": 500362,
+      "sha256": "b15ed3c6c4ae5a7468679ca3e08025ac03ed970f1fc503b59cc94fca42bd635e"
+    },
+    {
+      "path": "/media/public/homepage/202609/work_2kLBlZQ.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/work_2kLBlZQ.webp",
+      "status": "downloaded",
+      "bytes": 57038,
+      "sha256": "4dc9523471ba570bb76dcf718feda8e4a428f99e091882be9e753ca69fe28a2a"
+    },
+    {
+      "path": "/media/public/homepage/202609/work_Rwh9iZ0.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/work_Rwh9iZ0.webp",
+      "status": "downloaded",
+      "bytes": 111462,
+      "sha256": "9ed28ea26780f9034900a97ff9d24e13feeec5d0820f6d4264e2f1ce9a69101c"
+    },
+    {
+      "path": "/media/public/homepage/202609/work_bYeCQHs.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/work_bYeCQHs.webp",
+      "status": "downloaded",
+      "bytes": 75500,
+      "sha256": "6b24e2f8280d2a7591ff5123826f2b053da5b8bb257b3cc0b0f050b8aaf8ec1f"
+    },
+    {
+      "path": "/media/public/homepage/202609/work_vCFMpcn.webp",
+      "url": "https://wuyuan.me/media/public/homepage/202609/work_vCFMpcn.webp",
+      "status": "downloaded",
+      "bytes": 194772,
+      "sha256": "52106a9b404908687edfe697ddfdc9241f0437d101f85a78c69aee93a3f94d4a"
+    },
+    {
+      "path": "/media/public/homepage/202609/机械臂.mp4",
+      "url": "https://wuyuan.me/media/public/homepage/202609/%E6%9C%BA%E6%A2%B0%E8%87%82.mp4",
+      "status": "downloaded",
+      "bytes": 1188738,
+      "sha256": "5fa302ba17b69dd2a44a46c8f0cbfc30420539bec7f8749fc4bbcb7b6521f268"
+    },
+    {
+      "path": "/media/public/homepage/docs/202609/具身智能实验室招新考核说明手册-2026.docx",
+      "url": "https://wuyuan.me/media/public/homepage/docs/202609/%E5%85%B7%E8%BA%AB%E6%99%BA%E8%83%BD%E5%AE%9E%E9%AA%8C%E5%AE%A4%E6%8B%9B%E6%96%B0%E8%80%83%E6%A0%B8%E8%AF%B4%E6%98%8E%E6%89%8B%E5%86%8C-2026.docx",
+      "status": "downloaded",
+      "bytes": 4537839,
+      "sha256": "0017f412af498209ac7022139ab870056882b1a2e2b582db3678e12a18b3600f"
+    }
+  ],
+  "downloaded": 44,
+  "failed": 0,
+  "bytes": 81255350
+}

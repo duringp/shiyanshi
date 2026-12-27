@@ -1,0 +1,35 @@
+/* 登录与纳新在工作区资源到达之前也可完整使用。 */
+.entry-progress,.entry-retry { display:grid; align-content:center; justify-items:center; gap:16px; min-height:100dvh; padding:28px; color:var(--blue); background:#f8f8f6; }
+.entry-progress progress { width:min(210px,72vw); height:6px; accent-color:var(--blue); }
+.login,.register-wrap { --muted:#5f6976; --line:#dce1e7; }
+.login-form-wrap .login-form { max-width:390px; }
+.login-form .eyebrow,.register-card .eyebrow { font-size:12px; letter-spacing:.13em; }
+.login-form h1,.register-card h1 { font-size:clamp(26px,3vw,32px); letter-spacing:-.04em; line-height:1.35; }
+.login-form>p,.register-card>p.muted { font-size:14px; line-height:1.75; }
+.login-form .field label,.register-card .field label { font-size:14px; color:#2d3e55; }
+:is(.login-form,.register-card) .field :is(input,select) { min-height:46px; font-size:15px; border-color:#cfd7e0; border-radius:9px; padding:10px 13px; }
+:is(.login-form,.register-card) .field input::placeholder { color:#657181; }
+:is(.login-form,.register-card) .btn { min-height:45px; font-size:15px; }
+.login-form>.small { font-size:13px; }
+.login-form .register-entry { display:flex; align-items:center; gap:6px; justify-content:center; color:#596476; font-size:14px; margin:13px 0 0; }
+.register-entry .text-btn { font-size:14px; color:#07634f; min-height:44px; text-decoration:underline; text-underline-offset:4px; }
+.register-note { color:var(--muted); font-size:13px; }
+.register-card { box-shadow:0 10px 36px #253b5e0a; }
+#register-form .form-grid { gap:15px 20px; }
+#register-form .field:has([name=username])::after {content:'3–30 位字母、数字或下划线';color:var(--muted);font-size:12px;display:block;margin-top:4px;}
+@media(max-width:700px){
+  .login { background:linear-gradient(158deg,#e8edf4 0%,#fafbfc 40%,#fff 63%,#fff8ef); min-height:100dvh; overflow:auto; }
+  .login-form-wrap { padding:clamp(20px,6vw,36px); align-items:center; }
+  .login-form .eyebrow { font-size:0; margin-bottom:19px; }
+  .login-form .eyebrow::before { display:block; content:'具身智能实验室  /  管理平台'; letter-spacing:.045em; font-size:13px; color:#415579; }
+  .login-form>p { margin:8px 0 26px; }
+  .register-wrap { padding:12px; align-content:start; }
+  .register-card { min-width:0; padding:20px 16px; }
+  .register-card>p.muted { margin-bottom:16px; }
+  #register-form .form-grid { gap:12px; }
+  #register-form .field { margin-bottom:0; }
+  #register-form>.row { position:sticky; bottom:0; z-index:1; background:white; padding:12px 0 max(10px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+  #register-form .btn.primary {flex:1}
+  :is(.register-card,.login-form) .field :is(input,select) { font-size:16px; scroll-margin:12px 0 85px; }
+}
+@media(prefers-reduced-motion:reduce) { .login-art * { animation:none!important; transition:none!important; } }

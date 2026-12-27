@@ -1,0 +1,70 @@
+/* 权限矩阵与成员授权，保留工作区既有的表格、弹窗和按钮样式。 */
+.permission-panel .perm-changes { color:var(--blue); overflow-wrap:anywhere; }
+.permission-panel .perm-note { margin:4px 18px 12px; }
+.permission-panel .perm-col-role-name { white-space:normal; overflow-wrap:anywhere; }
+.permission-panel .perm-matrix :is(.perm-batch,.perm-batch .perm-point) { background:#f5f8fc; }
+.permission-panel .perm-matrix .perm-batch .perm-point { font-size:12px; color:#52667b; font-weight:500; }
+.permission-panel .perm-matrix .perm-group-scope { padding:2px; text-align:center; }
+.permission-panel .perm-matrix .perm-group-scope .perm-g-check {
+  position:static; margin:0; min-width:39px; min-height:32px; padding:3px 5px;
+  font-weight:600; background:none; border:0; border-radius:5px;
+}
+.permission-panel .perm-group-scope .perm-g-check + .perm-g-check { color:#596c81; font-weight:400; }
+.permission-panel .perm-matrix .perm-group-scope button.perm-g-check:hover { background:#e1e9f3; color:#173c71; }
+.permission-panel .perm-matrix .perm-super { color:#167560; background:#f4faf9; font-weight:700; }
+.permission-panel .perm-matrix .perm-readonly { color:#8b97a3; }
+.permission-panel .perm-matrix .perm-lock { display:block; font-size:11px; margin-top:3px; color:#875319; }
+.permission-panel .perm-matrix .perm-point, .permission-panel .perm-matrix .perm-point small {
+  white-space:normal; overflow-wrap:anywhere;
+}
+.nav-admin-panel .nav-row .nav-perm { box-sizing:border-box; max-width:100%; width:100%; min-width:0; min-height:36px; padding:6px; border:1px solid var(--line); border-radius:6px; font-size:13px; }
+.perm-conflict { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-radius:8px; padding:12px; color:#80500e; background:#fff5df; font-size:13px; }
+.perm-conflict span { margin-right:auto; }
+#modal:has(.member-permissions) { width:min(690px,calc(100vw - 24px)); }
+.member-permissions { color:var(--ink); font-size:13px; line-height:1.55; }
+.override-roles { background:#f4f7fb; border-radius:10px; padding:13px 16px; }
+.override-roles strong, .override-toolbar strong { color:var(--blue); }
+.override-roles p { margin:4px 0 8px; }
+.override-roles p, .override-choices > span, .override-name small, .override-summary, .override-result { color:#566b80; font-size:12px; }
+.override-choices, .override-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; }
+.override-choices .check-label { min-width:0; white-space:normal; overflow-wrap:anywhere; gap:6px; cursor:pointer; }
+.override-choices input { flex:none; }
+.override-toolbar { padding:14px 0 10px; justify-content:space-between; }
+.override-toolbar input, .override-point select {
+  border:1px solid #ccd7e3; border-radius:7px; font-size:13px; color:var(--ink); background:#fff; min-width:0; padding:7px 9px; min-height:36px;
+}
+.override-toolbar input { flex:1 1 170px; }
+.override-groups { max-height:42dvh; overflow:auto; border:1px solid var(--line); border-radius:10px; }
+.override-group[hidden], .override-point[hidden] { display:none; }
+.override-group summary {
+  padding:11px 14px; cursor:pointer; color:var(--blue); font-weight:600; background:#fafbfd;
+}
+.override-group + .override-group { border-top:1px solid var(--line); }
+.override-summary { float:right; font-weight:400; }
+.override-point {
+  display:grid; grid-template-columns:minmax(0,1fr) 100px 68px; gap:10px;
+  align-items:center; padding:9px 14px; border-top:1px solid #edf1f5;
+}
+.override-name, .override-name small { overflow-wrap:anywhere; }
+.override-name small { display:block; }
+.override-lock { grid-column:2/-1; text-align:right; color:#875319; font-size:12px; }
+.override-result { text-align:center; }
+.override-result.granted { color:#096950; font-weight:600; }
+.override-groups p { padding:10px 14px; }
+@media(max-width:900px) {
+  .permission-panel .perm-matrix .perm-group-scope .perm-g-check { min-height:38px; }
+  .permission-panel .perm-matrix .perm-g-head { padding:5px 2px; width:100%; }
+  .permission-panel .perm-matrix .perm-g-meta { font-size:11px; }
+  .permission-panel .perm-matrix .perm-g-name { white-space:normal; }
+  .nav-admin-panel .nav-row .nav-perm { min-height:42px; font-size:16px; }
+}
+@media(max-width:560px) {
+  .permission-panel .perm-note { margin:0 12px 8px; }
+  .override-choices .check-label { min-height:36px; }
+  .override-roles { padding:10px 12px; }
+  .override-point { grid-template-columns:minmax(0,1fr) 78px; gap:0 8px; padding:9px 10px; }
+  .override-name { grid-row:span 2; }
+  .override-point select { font-size:16px; padding:5px; }
+  .override-groups { max-height:45dvh; }
+  .override-toolbar input { font-size:16px; }
+}

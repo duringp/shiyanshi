@@ -1,11 +1,17 @@
-FROM node:24-bookworm-slim
+FROM node:24-slim
+
 WORKDIR /app
-COPY --chown=node:node package.json index.html ./
-COPY --chown=node:node src ./src
-COPY --chown=node:node server ./server
-RUN mkdir -p /app/data && chown node:node /app/data
-USER node
-ENV HOST=0.0.0.0 PORT=4173 DATABASE_PATH=/app/data/lab.sqlite
-EXPOSE 4173
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD node -e "fetch('http://127.0.0.1:4173/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
-CMD ["node", "server/index.mjs"]
+
+# 仅复制运行时必需文件（无第三方运行依赖）
+COPY package.json server.mjs ./
+COPY server ./server
+COPY public ./public
+
+ENV HOST=0.0.0.0
+ENV PORT=4188
+ENV STORAGE_DIR=/app/storage
+
+VOLUME ["/app/storage"]
+EXPOSE 4188
+
+CMD ["node", "server.mjs"]

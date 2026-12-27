@@ -1,0 +1,91 @@
+/* 招新控制与考核名单共享同一工作区，短屏保留名单的滚动空间。 */
+@media (min-width:701px) {
+  .content .recruit-admin-page {overflow-y:auto}
+  .recruit-admin-page.page-fit>.panel {min-height:320px}
+}
+.rc-card {
+  --status:#17654d;
+  --tint:#e5f4ed;
+  display:flex;
+  gap:14px 24px;
+  align-items:center;
+  flex-wrap:wrap;
+  padding:17px 19px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:linear-gradient(106deg,color-mix(in srgb,var(--tint) 47%,white),white 68%);
+  box-shadow:var(--elevation);
+}
+.rc-card.rc-closed {--status:#87541b;--tint:#faecd4}
+.rc-card.rc-ended {--status:#536074;--tint:#e4e9f1}
+.rc-card.rc-scheduled {--status:var(--blue);--tint:#e4eefa}
+.rc-summary {min-width:0;flex:1 0 min(300px,100%);display:grid;gap:6px}
+.rc-heading,.rc-controls,.rc-timing,.rc-archive-head {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rc-heading h2 {font-size:17px;line-height:1.5;letter-spacing:-.02em;overflow-wrap:anywhere}
+.rc-status {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  border-radius:6px;
+  padding:4px 9px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--status);
+  background:var(--tint);
+}
+.rc-status::before {content:"";border-radius:50%;width:6px;height:6px;background:currentColor}
+.rc-summary p,.rc-hint,.rc-log small {font-size:13px;color:var(--muted);line-height:1.65}
+.rc-timing {font-size:12px;color:var(--status);gap:4px 14px}
+.rc-timing span {display:inline-flex;align-items:center;gap:5px}
+.rc-timing svg {height:14px;width:14px}
+.rc-controls .btn.danger {color:#a53231}
+.rc-modal {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0;overflow-wrap:anywhere;line-height:1.65;font-size:14px}
+.rc-modal h3 {font-size:15px}
+.rc-section {display:grid;gap:12px;border-top:1px solid var(--line);padding-top:15px;min-width:0}
+.rc-confirm {display:flex;gap:9px;align-items:flex-start;font-size:13px;cursor:pointer}
+#modal .rc-confirm input {flex:none;accent-color:var(--blue);width:16px;height:16px;min-height:16px;margin:3px 0 0;cursor:pointer}
+.rc-warning {border:1px solid #ebd2b5;color:#7b461c;background:#fff8ed;padding:12px 14px;border-radius:9px;font-size:13px}
+.rc-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;min-width:0;margin:0}
+.rc-metrics div {background:#f4f6fa;border-radius:8px;padding:11px}
+.rc-metrics dt {font-size:12px;color:var(--muted)}
+.rc-metrics dd {margin:2px 0 0;font-size:19px;font-weight:600;line-height:1.4}
+.rc-times {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rc-times input {min-width:0;padding-inline:8px}
+.rc-times input[readonly] {background:var(--canvas);color:var(--muted)}
+.rc-schedule-warning {padding:10px 14px;border-radius:8px;background:#fff8ed;color:#7b461c}
+.rc-schedule-warning .rc-metrics {color:var(--ink);margin-bottom:10px}
+.rc-schedule-warning .rc-metrics div {background:white}
+.rc-example summary {color:var(--blue);cursor:pointer;font-size:13px;font-weight:600}
+.rc-example .intake-card {margin:10px auto 0}
+.rc-log {list-style:none;padding:0;margin:0}
+.rc-log li {padding:12px 0;display:grid;gap:4px}
+.rc-log li+li {border-top:1px solid var(--line)}
+.rc-log li:first-child {padding-top:0}
+#modal:has(.rc-settings) {width:min(720px,calc(100vw - 32px))}
+#modal:has(.rc-archive) {width:min(940px,calc(100vw - 32px))}
+.rc-archive-head {justify-content:space-between}
+.rc-archive-head+.rc-archive-head {padding-top:16px;border-top:1px solid var(--line)}
+.rc-archive .table-wrap {max-height:45dvh;overflow:auto}
+.rc-archive .data-table {min-width:670px}
+.rc-archive .data-table td {font-size:13px}
+.rc-archive .data-table thead {position:sticky;top:0;background:#f4f6fa}
+@media (max-width:700px) {
+  .rc-card {padding:14px}
+  .rc-controls {width:100%;gap:6px}
+  .rc-controls .btn {flex:1 0 auto;padding-inline:8px}
+  .rc-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rc-metrics div {padding:8px 12px}
+  .rc-times {grid-template-columns:minmax(0,1fr)}
+  .rc-archive .data-table {display:block;min-width:0}
+  .rc-archive .data-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .rc-archive .data-table tbody {display:grid;gap:10px}
+  .rc-archive .data-table tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;border:1px solid var(--line);border-radius:10px}
+  .rc-archive .data-table td {display:block;min-width:0;border:0;padding:6px;white-space:normal;overflow-wrap:anywhere}
+  .rc-archive .data-table td::before {display:block;content:attr(data-label);font-size:11px;color:var(--muted)}
+}
+@media (max-width:380px) {
+  .recruit-admin-page .page-heading .controls-wrap {width:100%;gap:5px}
+  .recruit-admin-page .page-heading .controls-wrap .btn {flex:auto;padding-inline:7px}
+  .recruit-admin-page .page-heading .controls-wrap svg,.rc-controls svg {display:none}
+  .recruit-admin-page .recruit-status-filters {grid-template-columns:1fr 1fr 1.34fr 1fr 1fr}
+}

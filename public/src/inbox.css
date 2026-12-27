@@ -1,0 +1,33 @@
+.email-page .mail-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+}
+.email-page .mail-filters select {
+  width: auto;
+  flex: 1 1 105px;
+  max-width: 230px;
+  min-width: 0;
+}
+.email-page .panel-head > div { min-width: 0; }
+.email-page .panel-head > button { flex-shrink: 0; }
+.email-page .mail-result, #email-log-rows .activity-item { overflow-wrap: anywhere; }
+.email-page .mail-error { color: #a33424; }
+.email-rule-choice small { display: block; margin-top: 3px; color: var(--muted); }
+#email-preview {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#email-preview p { margin-top: 6px; white-space: pre-wrap; }
+.news-actions { flex: none; }
+.news-actions[open] { text-align: right; }
+.news-actions [data-action="news-delete"] { color: #a33424; }
+.news-timeline .day-divider small { font-weight: 400; color: var(--muted); }
+:is(.email-page,.ann-list,.news-timeline) .empty > .btn { display: flex; margin: 12px auto 0; }

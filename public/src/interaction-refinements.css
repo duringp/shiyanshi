@@ -1,0 +1,102 @@
+/* Component-level rules for reading, messaging and administration. */
+.community-feed .bookmarks-toolbar {
+  background: rgb(255 254 250 / 84%);
+  border-color: var(--rule);
+}
+.community-feed :is(.bookmarks-title p,.bookmarks-filters label,.bookmarks-summary,.bookmark-summary,.community-feed-end) {
+  font-size: 13px; color: var(--caption);
+}
+.community-feed .bookmarks-toolbar :is(.btn,input,select) { font-size: 13px; }
+.community-feed .bookmarks-filters { gap: 12px; }
+.main.community-active:has(.community-article,.f-editor) #content {
+  background: radial-gradient(ellipse at 36% 34%, rgb(231 181 99 / 10%), transparent 85%), var(--canvas);
+}
+.community-focus .community-article { border-color: #e9e3d9; }
+.community-rail .community-rail-post strong { font-size: 13px; }
+.journal-feed .community-rail .f-topics .btn { background: rgb(145 105 57 / 8%); }
+.community-article .f-author small { color: var(--muted); font-size: 12px; }
+.journal-feed [data-action=forum-more], .journal-feed [data-action=forum-need-more] { min-height: 42px; }
+.agent-main, .agent-sidebar { min-width: 0; min-height: 0; }
+.agent-main { overflow: hidden; }
+.agent-sidebar .agent-conv-item { flex-shrink: 0; }
+.agent-sidebar .agent-conv-item small { font-size: 12px; }
+.agent-main .agent-chat-head strong { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.agent-messages { min-height: 0; overscroll-behavior: contain; }
+.agent-messages > .agent-bubble { font-size: 14px; line-height: 1.8; flex: 0 0 auto; overflow-wrap: anywhere; }
+.agent-messages .agent-bubble-head { font-size: 12px; opacity: .9; }
+.agent-messages .agent-bubble.assistant { background: var(--canvas); border-color: var(--line); }
+.agent-pre { max-width: 100%; overflow-x: auto; }
+.agent-input textarea { font-size: 14px; line-height: 1.6; }
+.permission-panel > .panel-head, .perm-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.perm-controls { margin-inline-start: auto; }
+.permission-panel .perm-matrix { min-width: calc(210px + var(--perm-columns) * 100px); }
+.permission-panel .perm-matrix thead th { z-index: 3; }
+.permission-panel .perm-matrix thead th:first-child { position: sticky; left: 0; z-index: 4; }
+.permission-panel .perm-matrix .perm-point {
+  position: sticky; left: 0; z-index: 1; background: white; box-shadow: 1px 0 var(--line);
+  text-align: left; white-space: normal; overflow-wrap: anywhere;
+}
+.permission-panel .perm-g-head { background: transparent; text-align: left; }
+.permission-panel .perm-g-meta, .permission-panel .perm-g-check { font-size: 12px; color: var(--blue); }
+.permission-panel .perm-matrix input[type=checkbox] { width: 18px; height: 18px; }
+.permission-panel .perm-matrix td.perm-cell { text-align: center; height: 40px; }
+.permission-panel .perm-note { line-height: 1.6; }
+.lb-list .lb-row.is-me { background: var(--blue-soft); border-radius: 8px; }
+.lb-list .lb-row.is-me > strong::after { content: '我'; font-size: 12px; color: var(--blue); margin-inline-start: 8px; }
+.lb-list .lb-pts, #assessment-hours, .countdown { font-variant-numeric: tabular-nums; }
+@media (max-width:760px) {
+  .agent-main { min-height: min(64dvh,540px); }
+  .agent-shell .agent-sidebar { max-height: 170px; overflow: auto; }
+  .agent-shell .agent-conv-list { min-height: 76px; flex: 0 0 auto; }
+  .agent-shell .agent-conv-item { width: 46vw; min-width: 148px; }
+  .agent-main .agent-messages { padding: 14px; max-height: 57dvh; }
+  .agent-main .agent-bubble { max-width: 96%; }
+  .agent-input textarea, .community-feed .bookmarks-toolbar input { font-size: 16px; }
+  .perm-controls { margin: 0; gap: 6px; }
+  .permission-panel .perm-matrix :is(th,td):first-child { width: 142px; }
+  .permission-panel .perm-matrix { min-width: calc(142px + var(--perm-columns) * 96px); }
+  .permission-panel .perm-g-head { width: min(72vw,360px); position: sticky; left: 0; }
+  .permission-panel .perm-g-check { position: sticky; left: 10px; min-height: 36px; }
+}
+.journal-category-strip { display:flex; align-items:center; min-width:0; flex:none; }
+.journal-category-menu { display:none; }
+.bookmark-refine summary { cursor:pointer; font-size:13px; line-height:44px; color:var(--muted); }
+.bookmark-refine[open] summary { color:var(--text); }
+.bookmarks-title p { overflow-wrap:anywhere; }
+.need-board .need-card footer .need-help { padding-inline:14px; min-height:40px; margin-left:auto; color:#70451f; background:#faeddb; border-color:#e8d6bd; }
+.need-card .f-excerpt { max-width:64ch; line-height:1.7; }
+.f-editor .need-consent { margin:0; font-size:13px; line-height:1.7; color:var(--muted); }
+.need-settings-week .need-check { cursor:pointer; min-height:44px; padding:0 9px; border-radius:9px; }
+.need-settings-week .need-check:has(:checked) { color:#224975; background:#eaf2fc; }
+.community-writing-status { flex-wrap:wrap; row-gap:5px; }
+@media (max-width:900px) {
+  .journal-category-menu { display:flex; align-items:center; position:relative; flex:none; min-height:44px; gap:4px; padding-inline:8px; color:#70451f; font-size:13px; font-weight:600; }
+  .journal-category-menu svg { width:14px; height:14px; }
+  .journal-category-menu select { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .journal-category-menu:focus-within { outline:2px solid #81512f; border-radius:8px; }
+  .journal-category-strip .journal-categories { mask-image:linear-gradient(to right,#000 calc(100% - 18px),transparent); padding-right:18px; }
+  .journal-category-strip .journal-categories .btn { min-height:42px; }
+  .community-feed .bookmarks-toolbar .bookmarks-filters { grid-template-columns:1fr 1fr; }
+  .community-feed .bookmarks-filters label:first-child { grid-column:1/-1; }
+  .community-feed .bookmarks-filters select { min-height:44px; font-size:14px; }
+}
+
+/* 筛选在关闭时不保留可聚焦内容，日期控件按可用列宽收缩。 */
+.journal-disclosure:not([open]) > .journal-tools-panel { display:none }
+.journal-tools-panel .journal-search {grid-template-columns:minmax(0,1fr);min-width:0;padding:0;width:100%}
+.journal-search .journal-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+.journal-search :is(.community-search-input, .journal-filters, .journal-filter-actions) {width:100%;max-width:100%;min-width:0}
+.journal-search .journal-filters :is(select,input) {box-sizing:border-box;max-width:100%}
+@media(max-width:430px) {
+  .journal-tools-panel {max-height:65dvh;overflow:auto}
+  .journal-search .journal-filters {grid-template-columns:minmax(0,1fr)}
+  .community-focus .community-reader-bar {padding-inline:4px;gap:0}
+  .community-focus .community-reader-bar .btn {min-width:0;gap:3px;padding-inline:5px;font-size:12px;white-space:nowrap}
+}
+@media(max-width:900px) {
+  .permission-panel .perm-matrix {min-width:0;table-layout:fixed;width:100%}
+  .permission-panel .perm-matrix thead .perm-col-name {width:56%}
+  .permission-panel .perm-matrix .perm-col-icon {min-height:36px;min-width:36px}
+  .permission-panel .perm-matrix .perm-col-role-name {white-space:normal;overflow-wrap:anywhere}
+  .permission-panel .perm-matrix .perm-g-head {width:auto}
+}

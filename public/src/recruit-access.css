@@ -1,0 +1,40 @@
+/* 登录、历史注册链接与离开工作台时共用招新告知。 */
+.intake-banner, .intake-card {
+  overflow-wrap:anywhere;
+  color:#23374e;
+  background:linear-gradient(134deg,#fff6e6,#fffdf8 54%,#f0f6fd);
+  border:1px solid #e8e2d9;
+  border-radius:15px;
+}
+.intake-banner { margin-top:20px; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center; padding:4px 16px 14px; }
+.intake-banner strong { font-size:14px; }
+.intake-banner strong:only-child { margin-top:10px; }
+.intake-banner p { grid-column:1/-1; margin:0; color:#586579; font-size:13px; line-height:1.65; text-wrap:pretty; }
+.intake-link { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; flex-shrink:0; font-size:14px; color:#245997; font-weight:600; text-decoration:none; }
+.intake-link:hover { text-decoration:underline; text-underline-offset:4px; }
+.intake-dialog { padding:0; border:none; width:min(520px,calc(100vw - 28px)); max-height:88dvh; border-radius:21px; background:#fff; }
+.intake-dialog::backdrop { background:rgb(22 34 53 / 52%); }
+.intake-card-wrap { min-height:100dvh; display:grid; place-items:center; padding:20px 15px; background:#f5f7fa; }
+.intake-card { max-width:520px; width:100%; padding:clamp(24px,5vw,40px); border-radius:21px; }
+.intake-brand { display:flex; align-items:center; gap:10px; color:#51627a; font-size:14px; }
+.intake-brand svg { width:38px; height:38px; flex:none; }
+.intake-card h2 { margin:24px 0 14px; font-size:clamp(23px,5vw,28px); letter-spacing:-.025em; line-height:1.35; color:#20334e; }
+.intake-message, .intake-contact, .intake-sign { font-size:15px; line-height:1.85; white-space:pre-line; color:#41516a; }
+.intake-contact { margin-top:16px; padding:12px 14px; border-radius:10px; background:#fff9; border:1px solid #dfe7ee; font-size:14px; }
+.intake-sign { margin-top:14px; font-size:14px; font-weight:600; text-align:right; }
+.intake-actions { display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin-top:26px; }
+.intake-actions .btn { min-height:44px; min-width:108px; font-size:14px; }
+.intake-actions .btn.primary { background:#315e95; border-color:#315e95; color:white; }
+.intake-actions .btn.primary:hover { background:#23497a; }
+.register-card .intake-switch { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:-10px 0 14px; font-size:14px; color:var(--muted); }
+.register-card.returning { max-width:490px; }
+#register-form .returning-fields { grid-template-columns:1fr; }
+.returning #register-form .field:has([name=username])::after { content:none; }
+@media (max-width:700px) {
+  .login-form::before { content:none; }
+}
+@media (max-width:420px) {
+  .intake-actions { gap:12px; justify-content:space-between; }
+  .intake-actions .btn { min-width:96px; }
+  .intake-message { font-size:14px; }
+}

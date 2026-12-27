@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="具身智能实验室成员、硬件资产与借用管理工作台" />
+    <title>具身智能实验室 · 管理平台</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23262A30'/%3E%3Cpath d='M18 12.5H30L35 17.5V26.5L30.5 33.5H17.5L13 26.5V17.5Z' fill='%23F4F5F7'/%3E%3Cpath d='M13 19.8 35 17.8v6L13 25.6Z' fill='%23E0A24A'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/styles.css?v=183790085824683" />
+    <link rel="stylesheet" href="/src/public-entry.css?v=042269970751365" />
+    <link rel="stylesheet" href="/src/recruit-access.css?v=207298653318762" />
+  </head>
+  <body>
+    <div id="app"><div class="boot-splash" aria-hidden="true"><svg viewBox="0 0 48 48" role="img" aria-label="加载中"><rect width="48" height="48" rx="13" fill="#262A30"/><path d="M18 12.5H30L35 17.5V26.5L30.5 33.5H17.5L13 26.5V17.5Z" fill="#F4F5F7"/><path d="M13 19.8 35 17.8v6L13 25.6Z" fill="#E0A24A"/></svg></div></div>
+    <dialog id="modal" aria-labelledby="modal-title"></dialog>
+    <dialog id="global-search-dialog" aria-labelledby="global-search-heading"></dialog>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <script defer src="/src/core.js?v=127084902539633"></script>
+    <script defer src="/src/ui.js?v=262817234622778"></script>
+    <script defer src="/src/recruit-access.js?v=254222274949264"></script>
+    <script defer src="/src/recruit.js?v=238763568994268"></script>
+    <script defer src="/src/auth-entry.js?v=111782095928037"></script>
+    <!-- 访客只加载登录与报名。认证后并行获取业务资源，按下面的声明顺序执行。 -->
+    <template id="workspace-assets">
+      <link rel="stylesheet" href="/src/recruit-cycles.css?v=245735766283293" />
+      <link rel="stylesheet" href="/src/forum.css?v=041078366024026" />
+      <link rel="stylesheet" href="/src/richtext.css?v=059266947794868" />
+      <link rel="stylesheet" href="/src/memberux.css?v=078367080731509" />
+      <link rel="stylesheet" href="/src/community.css?v=036833063454767" />
+      <link rel="stylesheet" href="/src/needs.css?v=143143610452850" />
+      <link rel="stylesheet" href="/src/journal.css?v=096474500760977" />
+      <link rel="stylesheet" href="/src/forum-images.css?v=037149717792894" />
+      <link rel="stylesheet" href="/src/global-search.css?v=214981269017250" />
+      <link rel="stylesheet" href="/src/navigation.css?v=131409538669260" />
+      <link rel="stylesheet" href="/src/permission-fixes.css?v=098315024498295" />
+      <link rel="stylesheet" href="/src/member-directory.css?v=225579968935325" />
+      <link rel="stylesheet" href="/src/level-submission.css?v=023815153944507" />
+      <link rel="stylesheet" href="/src/message-badges.css?v=028021869928167" />
+      <link rel="stylesheet" href="/src/workspace.css?v=132844054925515" />
+      <link rel="stylesheet" href="/src/people.css?v=094031782923283" />
+      <link rel="stylesheet" href="/src/task-competition.css?v=178557307124148" />
+      <link rel="stylesheet" href="/src/homepage-editor.css?v=244887410550485" />
+      <link rel="stylesheet" href="/src/interaction-refinements.css?v=228671066171757" />
+      <!-- features.js 依赖之前的动作表。 -->
+      <link rel="stylesheet" href="/src/platform-updates.css?v=077623508162425" />
+      <link rel="stylesheet" href="/src/update-admin.css?v=075409707306916" />
+      <link rel="stylesheet" href="/src/login-reminders.css?v=238977264883749" />
+      <link rel="stylesheet" href="/src/reminder-admin.css?v=111806881213391" />
+      <link rel="stylesheet" href="/src/inbox.css?v=092707925911849" />
+      <link rel="stylesheet" href="/src/competition-calendar.css?v=031287427248212" />
+      <link rel="stylesheet" href="/src/competition-stats.css?v=014899479418835" />
+      <link rel="stylesheet" href="/src/competition-editor.css?v=244936042779586" />
+      <script defer src="/src/push.js?v=032951059552324"></script>
+      <script defer src="/src/message-badges.js?v=143922775328120"></script>
+      <script defer src="/src/seed.js?v=018093995740503"></script>
+      <script defer src="/src/competitions.js?v=037348920004379"></script>
+      <script defer src="/src/competition-interest.js?v=020730865447957"></script>
+      <script defer src="/src/competition-calendar.js?v=017139171986563"></script>
+      <script defer src="/src/competition-stats.js?v=141932702228526"></script>
+      <script defer src="/src/tasks.js?v=100755480749069"></script>
+      <script defer src="/src/checkins.js?v=094769917518127"></script>
+      <script defer src="/src/agent.js?v=198566620159072"></script>
+      <script defer src="/src/permissions.js?v=146112445804842"></script>
+      <script defer src="/src/sysmo.js?v=137068462097130"></script>
+      <script defer src="/src/points.js?v=251599100025550"></script>
+      <script defer src="/src/email.js?v=158852236736915"></script>
+      <script defer src="/src/notifications.js?v=106202224736913"></script>
+      <script defer src="/src/news.js?v=153881863723289"></script>
+      <script defer src="/src/levels.js?v=095179263937289"></script>
+      <script defer src="/src/seats.js?v=25"></script>
+      <script defer src="/src/members.js?v=182490077371602"></script>
+      <script defer src="/src/homepage.js?v=011270262529702"></script>
+      <script defer src="/src/richtext.js?v=279313794711171"></script>
+      <script defer src="/src/experience.js?v=158797317626012"></script>
+      <script defer src="/src/forum.js?v=100220642616182"></script>
+      <script defer src="/src/forum-images.js?v=241907324263788"></script>
+      <script defer src="/src/memberux.js?v=185511282051307"></script>
+      <script defer src="/src/community.js?v=269198399156377"></script>
+      <script defer src="/src/needs.js?v=027029078679822"></script>
+      <script defer src="/src/bookmarks.js?v=276703011398353"></script>
+      <script defer src="/src/platform-updates.js?v=067779465072015"></script>
+      <script defer src="/src/update-admin.js?v=192306961094569"></script>
+      <script defer src="/src/login-reminders.js?v=121248147760271"></script>
+      <script defer src="/src/reminder-admin.js?v=079498694202017"></script>
+      <script defer src="/src/recruit-cycles.js?v=071555390698352"></script>
+      <script defer src="/src/features.js?v=114176239722383"></script>
+      <script defer src="/src/global-search.js?v=209821004268132"></script>
+      <script defer src="/src/navigation.js?v=104328059267963"></script>
+      <script defer src="/src/member-directory.js?v=063871030401945"></script>
+      <script defer src="/src/app.js?v=001895299164136"></script>
+      <script defer src="/src/animations.js?v=089084765538162"></script>
+    </template>
+  </body>
+</html>

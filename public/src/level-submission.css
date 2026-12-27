@@ -1,0 +1,185 @@
+/* 关卡详情和提交弹窗共用的材料提示 */
+#modal {
+  --lv-tint: color-mix(in srgb, var(--blue-600) 6%, white);
+  --lv-border: color-mix(in srgb, var(--blue-600) 22%, white);
+  --lv-dim: color-mix(in srgb, var(--blue) 36%, var(--muted));
+  --lv-warm: color-mix(in srgb, var(--amber) 58%, black);
+}
+.lv-prepare, .lv-video-box, .lv-require-video {
+  border-radius: 12px;
+  padding: 15px;
+  background: var(--lv-tint);
+  border: 1px solid var(--lv-border);
+}
+.lv-prepare { margin-top: 4px; font-size: 13px; color: var(--blue); }
+.lv-prepare p, #lv-file-batch p { font-size: 13px; line-height: 1.65; color: var(--lv-dim); margin: 5px 0 0; }
+.lv-examples { display: flex; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.lv-examples span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  flex: 1 1 120px;
+  gap: 4px 6px;
+  color: var(--lv-dim);
+  font-size: 12px;
+}
+.lv-examples svg { grid-row: span 2; width: 17px; height: 17px; color: var(--blue-600); }
+.lv-examples b { font-weight: 600; color: var(--ink); }
+.lv-require-video { grid-column: 1 / -1; gap: 10px; align-items: flex-start; }
+.lv-require-video input { flex-shrink: 0; margin: 2px 0; width: 17px; height: 17px; }
+.lv-require-video strong { color: var(--blue); font-size: 14px; }
+.lv-require-video small { display: block; font-size: 12px; margin-top: 3px; color: var(--lv-dim); }
+
+#modal:has(#lv-file-batch) { width: min(644px, calc(100vw - 26px)); scroll-padding: 75px 0; }
+#modal:has(#lv-file-batch) .modal-header { padding-block: 17px; }
+#modal:has(#lv-file-batch) .modal-footer { position: sticky; bottom: 0; align-items: center; padding-block: 13px; }
+#modal:has(#lv-file-batch) .modal-body { padding-block: 19px; }
+#modal:has(#lv-file-batch) h2 { min-width: 0; display: flex; align-items: center; white-space: nowrap; }
+.lv-submit-title {
+  color: var(--lv-dim);
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 10px;
+  margin-left: 10px;
+  border-left: 1px solid var(--line);
+}
+#lv-file-batch { margin: 0; border: 0; padding: 0; min-width: 0; }
+#lv-file-batch [hidden], .lv-submit-hint:empty { display: none; }
+#lv-file-batch strong, .lv-note label[for] { font-size: 15px; font-weight: 600; color: var(--ink); }
+#lv-file-batch small { color: var(--lv-dim); font-size: 12px; }
+.lv-video-intro, .lv-video-head, .lv-video-actions, .lv-attachments, .lv-file-meta, #lv-zip-warning,
+.lv-upload-info, .lv-playable { display: flex; align-items: center; gap: 10px; }
+.lv-video-copy { flex: 1; min-width: 0; }
+.lv-video-head, .lv-video-actions { flex-wrap: wrap; gap: 8px; }
+.lv-playable, .lv-mandatory {
+  gap: 3px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue-600) 13%, white);
+  font-size: 12px;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.lv-playable svg, .lv-retained svg { width: 14px; height: 14px; }
+.lv-mandatory { color: var(--lv-warm); background: color-mix(in srgb, var(--orange) 18%, white); }
+.lv-video-copy b { font-size: 14px; color: var(--blue); }
+.lv-retained svg { vertical-align: middle; margin-right: 4px; }
+.lv-video-actions { margin-top: 12px; }
+#lv-file-batch .btn { font-size: 13px; padding: 9px 12px; flex: none; }
+.lv-demo { width: 36%; max-width: 204px; position: relative; border-radius: 9px; overflow: hidden; }
+.lv-demo video { display: block; width: 100%; aspect-ratio: 520/324; object-fit: cover; background: var(--ink); }
+.lv-demo button {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 42%, rgb(3 14 25 / 86%));
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 12px;
+  color: white;
+  font-size: 13px;
+  line-height: 16px;
+}
+.lv-demo button:focus-visible { outline-offset: -4px; }
+.lv-demo button svg { width: 15px; height: 15px; fill: currentColor; }
+#lv-file-batch .lv-demo small { color: white; margin-left: auto; }
+.lv-attachments { justify-content: space-between; margin: 19px 0 0; }
+.lv-file-meta { font-size: 12px; color: var(--lv-dim); justify-content: space-between; margin-top: 12px; flex-wrap: wrap; }
+.lv-note { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.lv-note textarea { min-height: 68px; font-size: 14px; }
+.lv-preview-row { border-top: 1px solid var(--lv-border); margin-top: 12px; padding-top: 6px; }
+.lv-preview-row video { width: 100%; display: block; max-height: 258px; background: var(--ink); border-radius: 8px; object-fit: contain; }
+.lv-attachment-row { margin-top: 9px; border-radius: 8px; background: var(--canvas); padding: 3px 9px; }
+.lv-upload-info { font-size: 13px; gap: 7px; }
+.lv-upload-info svg { width: 16px; height: 16px; color: var(--blue-600); flex-shrink: 0; }
+.lv-upload-info > span { min-width: 0; overflow-wrap: anywhere; }
+.lv-upload-info small { white-space: nowrap; }
+.lv-upload-info button { flex: none; font-size: 13px; margin-left: auto; min-height: 36px; }
+#lv-zip-warning {
+  margin-top: 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--orange) 11%, white);
+  padding: 12px 14px;
+  justify-content: space-between;
+}
+#lv-zip-warning :is(strong,p,.btn), #lv-file-batch .lv-preview-fallback, .lv-submit-hint { color: var(--lv-warm); }
+#lv-zip-warning strong { font-size: 14px; }
+#lv-zip-warning p { margin-top: 2px; }
+#lv-zip-warning .btn { border-color: color-mix(in srgb, var(--orange) 48%, white); }
+.lv-submit-hint { font-size: 13px; margin-right: auto; }
+#lv-file-error:not(:empty) { margin-top: 10px; color: color-mix(in srgb, var(--red) 72%, black); font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 570px) {
+  #modal:has(#lv-file-batch) .modal-body, #modal:has(#lv-file-batch) .modal-header, #modal:has(#lv-file-batch) .modal-footer { padding: 14px; }
+  #modal:has(#lv-file-batch) .modal-footer button { flex: none; }
+  .lv-examples, .lv-video-intro, #lv-zip-warning, .lv-attachments { flex-direction: column; align-items: stretch; }
+  .lv-examples { gap: 7px; }
+  .lv-examples span { flex-basis: auto; display: flex; }
+  .lv-examples b { margin-right: auto; }
+  .lv-video-box, .lv-prepare { padding: 12px; }
+  .lv-demo { width: 100%; max-width: none; }
+  .lv-demo video { aspect-ratio: 2.45; }
+  .lv-attachments .btn, #lv-zip-warning .btn { align-self: flex-start; }
+  .lv-video-actions { gap: 7px; }
+  .lv-submit-hint { font-size: 12px; }
+  .lv-note textarea { font-size: 16px; }
+  .lv-upload-info { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 4px 6px; padding: 5px 0; }
+  .lv-upload-info small { grid-column: 2; }
+  .lv-upload-info button { grid-area: 1 / 3 / 3 / 4; }
+}
+@media (pointer: coarse) {
+  #lv-file-batch :is(.btn,.text-btn) { min-height: 44px; }
+}
+
+/* 管理员设置默认或本关示例。隐藏时不占用成员提交区的空间。 */
+.lv-demo video[controls] { aspect-ratio: auto; object-fit: contain; max-height: 235px; }
+#lv-demo-editor {
+  grid-column: 1 / -1;
+  margin: 0;
+  min-width: 0;
+  padding: 15px;
+  background: var(--lv-tint);
+  border: 1px solid var(--lv-border);
+  border-radius: 12px;
+}
+#lv-demo-editor [hidden] { display: none; }
+.lv-demo-heading, .lv-demo-preview, .lv-demo-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lv-demo-heading { justify-content: space-between; flex-wrap: wrap; }
+.lv-demo-heading label { font-size: 14px; color: var(--blue); font-weight: 600; }
+#lv-demo-mode { width: auto; min-width: 150px; max-width: 100%; font-size: 13px; }
+.lv-demo-scope, #lv-demo-summary, #lv-demo-error {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--lv-dim);
+  margin: 6px 0 0;
+}
+.lv-demo-preview { margin-top: 12px; gap: 15px; }
+.lv-demo-preview video {
+  width: 44%;
+  max-height: 190px;
+  object-fit: contain;
+  flex: none;
+  background: var(--ink);
+  border-radius: 9px;
+}
+.lv-demo-tools { min-width: 0; }
+#lv-demo-name { overflow-wrap: anywhere; font-size: 14px; color: var(--ink); }
+#lv-demo-summary { display: block; }
+.lv-demo-buttons { margin-top: 9px; flex-wrap: wrap; }
+.lv-demo-buttons .btn { padding: 8px 12px; }
+.lv-demo-buttons .text-btn { font-size: 12px; }
+.lv-demo-delete, #lv-demo-error { color: color-mix(in srgb, var(--red) 68%, black); }
+#lv-demo-error:empty { display: none; }
+#modal:has(#lv-demo-editor) .modal-footer { position: sticky; bottom: 0; }
+#modal:has(#lv-demo-editor) { scroll-padding-block: 76px; }
+@media (max-width: 570px) {
+  .lv-demo-preview { flex-direction: column; align-items: stretch; gap: 11px; }
+  .lv-demo-preview video, #lv-demo-mode { width: 100%; }
+  #lv-demo-editor { padding: 12px; }
+  .lv-demo-buttons button, #lv-demo-mode { min-height: 44px; }
+}
