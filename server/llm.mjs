@@ -1,7 +1,23 @@
 import { decryptSecret, encryptSecret } from './auth.mjs';
-import { LLM_API_KEY, LLM_API_URL, LLM_MODEL } from './config.mjs';
+import { LLM_API_KEY, LLM_API_URL, LLM_MODEL, LLM_RATE_LIMIT_PER_10M } from './config.mjs';
 import { getDb, getKv, nowIso, setKv } from './db.mjs';
 import { HttpError } from './http.mjs';
+
+const _llmCallHistory = new Map(); // memberId -> timestamp[]
+
+export function enforceLlmQuota(user) {
+  if (!user || user.isSuperadmin) return;
+  const rt = getProviderRuntime();
+  if (!rt.apiKey) return; // local fallback consumes zero external API quota
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const recent = (_llmCallHistory.get(user.id) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= LLM_RATE_LIMIT_PER_10M) {
+    throw new HttpError(429, `为保护实验室共享 DeepSeek 额度，10 分钟内最多调用 ${LLM_RATE_LIMIT_PER_10M} 次，请稍后再试`);
+  }
+  recent.push(now);
+  _llmCallHistory.set(user.id, recent);
+}
 
 const ALLOWED_BASE_URLS = [
   'https://api.deepseek.com',
@@ -63,18 +79,26 @@ export async function handleProviderAction(body) {
   if (body.revision !== undefined && Number(body.revision) !== Number(stored.revision || 1)) {
     throw new HttpError(409, '配置已被他人修改，请刷新后重试');
   }
-  const action = body.action || 'save';
+  const action = String(body.action || 'save');
+  if (!['save', 'test', 'restore'].includes(action)) {
+    throw new HttpError(400, '不支持的操作类型');
+  }
   if (action === 'restore') {
     const next = { revision: (stored.revision || 1) + 1, hasOverride: false, baseUrl: LLM_API_URL, model: LLM_MODEL, apiKeyEnc: '' };
     setKv('agent_provider', next);
     return getProviderPublic();
   }
+  const currentBaseUrl = String(stored.hasOverride ? stored.baseUrl : LLM_API_URL).trim().replace(/\/+$/, '');
   const baseUrl = String(body.baseUrl || stored.baseUrl || LLM_API_URL).trim().replace(/\/+$/, '');
   const model = String(body.model || stored.model || LLM_MODEL).trim();
   if (!/^https?:\/\//i.test(baseUrl)) throw new HttpError(400, 'API Base URL 必须以 http:// 或 https:// 开头');
   if (!model) throw new HttpError(400, '请填写模型名称');
 
   const inputKey = String(body.apiKey || '').trim();
+  const baseChanged = baseUrl !== currentBaseUrl;
+  if (baseChanged && !inputKey) {
+    throw new HttpError(400, '修改 API 地址时必须重新输入对应的 API 密钥，防止旧密钥被发往新地址');
+  }
   const effectiveKey = inputKey || decryptSecret(stored.apiKeyEnc || '') || LLM_API_KEY;
 
   if (action === 'test') {
@@ -196,7 +220,11 @@ export async function runAgentTurn(user, conv, userMessage) {
   if (memories.length) {
     lines.push(`- 你的个人记忆：${memories.length} 条`);
   }
-  lines.push('\n提示：你可以直接说「创建任务：xxx」由助手代建任务，或在社区管理 → DeepSeek 配置中接入大模型 API。');
+  lines.push(
+    user.isSuperadmin
+      ? '\n提示：你可以直接说「创建任务：xxx」由助手代建任务；作为系统管理员，可点击右上角「DeepSeek 配置」填入 API Key，配置后全系统成员共享使用。'
+      : '\n提示：当前由实验室统一大模型服务提供支持（暂未接入 DeepSeek API Key），请联系系统管理员配置后开启完整智能问答。',
+  );
   return { reply: lines.join('\n'), pendingOp: null };
 }
 

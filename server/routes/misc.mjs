@@ -9,9 +9,25 @@ import {
   requireUser,
 } from '../auth.mjs';
 import { BASE_URL, NEWS_RSS_URLS } from '../config.mjs';
-import { DEFAULT_POINT_RULES, getDb, getKv, nowIso, setKv, uid } from '../db.mjs';
+import {
+  DEFAULT_INDUSTRY_FEEDS,
+  DEFAULT_INDUSTRY_NEWS_CONFIG,
+  DEFAULT_POINT_RULES,
+  getDb,
+  getKv,
+  nowIso,
+  setKv,
+  uid,
+} from '../db.mjs';
 import { HttpError, ok, readJsonBody } from '../http.mjs';
-import { getProviderPublic, handleProviderAction, runAgentTurn } from '../llm.mjs';
+import {
+  enforceLlmQuota,
+  generateIndustryBriefingWithLlm,
+  getProviderPublic,
+  handleProviderAction,
+  runAgentTurn,
+  summarizeInsightWithLlm,
+} from '../llm.mjs';
 import { getEmailConfigPublic, getEmailLogs, getEmailRules, saveAndMaybeTestEmailConfig, saveEmailRules } from '../mailer.mjs';
 import { invalidateBadges } from '../push.mjs';
 import { buildNotificationSummary, buildTodos, isAnnouncementVisibleTo } from '../workspace.mjs';
@@ -51,6 +67,23 @@ function decodeXmlEntities(text) {
     .trim();
 }
 
+function getIndustryNewsConfig() {
+  const raw = getKv('industry_news_config', null);
+  return {
+    autoPlay: raw?.autoPlay !== false,
+    intervalSec: Math.max(3, Math.min(30, Number(raw?.intervalSec || DEFAULT_INDUSTRY_NEWS_CONFIG.intervalSec))),
+    feeds: Array.isArray(raw?.feeds)
+      ? raw.feeds.map((f, idx) => ({
+          id: String(f.id || `feed-${idx + 1}`),
+          name: String(f.name || '').trim().slice(0, 40),
+          url: String(f.url || '').trim().slice(0, 300),
+          category: String(f.category || '行业热点').trim().slice(0, 24),
+          enabled: Boolean(f.enabled),
+        }))
+      : DEFAULT_INDUSTRY_FEEDS.map((f) => ({ ...f })),
+  };
+}
+
 function collectConfiguredFeeds(overrideFeeds = null) {
   const feeds = [];
   const seen = new Set();
@@ -72,12 +105,86 @@ function collectConfiguredFeeds(overrideFeeds = null) {
     }
   } else {
     for (const u of NEWS_RSS_URLS) pushFeed(u, '', '行业热点');
-    const hp = getKv('homepage_data', {});
-    for (const f of hp?.insightsConfig?.feeds || []) {
+    const cfg = getIndustryNewsConfig();
+    for (const f of cfg.feeds || []) {
       if (f && f.enabled) pushFeed(f.url, f.name, f.category);
     }
   }
   return feeds;
+}
+
+function normalizeExternalUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(s)) return '';
+  try {
+    const u = new URL(s);
+    if (!['http:', 'https:'].includes(u.protocol)) return '';
+    u.hash = '';
+    for (const key of [...u.searchParams.keys()]) {
+      if (/^(?:utm_|spm|from|ref_src|fbclid|gclid)/i.test(key)) u.searchParams.delete(key);
+    }
+    return u.toString().slice(0, 600);
+  } catch {
+    return '';
+  }
+}
+
+function hostLabel(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function extractFeedAuthors(block) {
+  const names = [];
+  for (const m of block.matchAll(/<author(?:\s[^>]*)?>[\s\S]*?<name(?:\s[^>]*)?>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)) {
+    const n = decodeXmlEntities(m[1]).slice(0, 40);
+    if (n && !names.includes(n)) names.push(n);
+    if (names.length >= 4) break;
+  }
+  if (!names.length) {
+    const creator = /<(?:dc:creator|author)(?:\s[^>]*)?>([\s\S]*?)<\/(?:dc:creator|author)>/i.exec(block);
+    if (creator) {
+      const n = decodeXmlEntities(creator[1]).replace(/^[^(<]*<([^>]+)>$/, '$1').trim().slice(0, 60);
+      if (n) names.push(n);
+    }
+  }
+  if (!names.length) return '';
+  return names.length > 3 ? `${names.slice(0, 3).join('、')} 等` : names.join('、');
+}
+
+function insertRealNewsItem(db, item, defaultFetchSource = 'crawler') {
+  const title = String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const url = normalizeExternalUrl(item?.url);
+  if (!title) return { ok: false, reason: '缺少标题' };
+  if (!url) return { ok: false, reason: '缺少有效的原文跳转链接（须以 http:// 或 https:// 开头）' };
+
+  const exists = db.prepare('SELECT id FROM news WHERE url = ? OR title = ? LIMIT 1').get(url, title);
+  if (exists) return { ok: true, skipped: true, id: exists.id };
+
+  const now = nowIso();
+  const id = uid('NEWS');
+  const source = String(item?.source || hostLabel(url) || '外部来源').trim().slice(0, 40);
+  const authors = String(item?.authors || item?.author || '').trim().slice(0, 80);
+  const venue = String(item?.venue || hostLabel(url) || '').trim().slice(0, 80);
+  const summary = String(item?.summary || item?.description || '').trim().slice(0, 2000);
+  const category = String(item?.category || '行业热点').trim().slice(0, 24) || '行业热点';
+  const rawTags = Array.isArray(item?.tags) ? item.tags : String(item?.tags || '').split(/[,，、]+/);
+  const tags = [...new Set(rawTags.map((s) => String(s || '').trim().slice(0, 24)).filter(Boolean))].slice(0, 5);
+  const fetchSource = ['rss', 'crawler', 'manual', 'llm'].includes(item?.fetchSource) ? item.fetchSource : defaultFetchSource;
+  const pinned = item?.pinned ? 1 : 0;
+  const publishedAt =
+    item?.publishedAt && Number.isFinite(Date.parse(item.publishedAt))
+      ? new Date(item.publishedAt).toISOString()
+      : now;
+
+  db.prepare(
+    'INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, authors, venue, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
+  ).run(id, title, source, url, summary, fetchSource, category, JSON.stringify(tags), authors, venue, pinned, publishedAt, now);
+
+  return { ok: true, skipped: false, id };
 }
 
 export async function refreshRssNewsIfConfigured({ feeds: overrideFeeds = null } = {}) {
@@ -92,11 +199,11 @@ export async function refreshRssNewsIfConfigured({ feeds: overrideFeeds = null }
   for (const feed of feeds) {
     try {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 10000);
+      const t = setTimeout(() => ctrl.abort(), 12000);
       const r = await fetch(feed.url, {
         signal: ctrl.signal,
         headers: {
-          'User-Agent': 'EmbodiedAILabBot/1.0 (+RSS Reader)',
+          'User-Agent': 'Mozilla/5.0 (compatible; EmbodiedAILabReader/1.0)',
           Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
         },
       });
@@ -115,42 +222,43 @@ export async function refreshRssNewsIfConfigured({ feeds: overrideFeeds = null }
           const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i').exec(block);
           return m ? decodeXmlEntities(m[1]) : '';
         };
-        const title = pick('title').slice(0, 120);
+        const title = pick('title').slice(0, 160);
         const atomLink =
           /<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["']/i.exec(block)?.[1] ||
           /<link[^>]+href=["']([^"']+)["']/i.exec(block)?.[1] ||
           '';
-        const rawLink = pick('link') || decodeXmlEntities(atomLink);
-        const link = /^https?:\/\//i.test(rawLink) ? rawLink.slice(0, 500) : '';
-        const summary = (pick('description') || pick('summary') || pick('content:encoded') || pick('content')).slice(0, 600);
+        const rawLink = pick('link') || decodeXmlEntities(atomLink) || pick('id');
+        const link = normalizeExternalUrl(rawLink);
+        // 严格只收录带真实原文跳转链接的帖子/新闻
+        if (!title || !link) continue;
+
+        const summary = (pick('description') || pick('summary') || pick('content:encoded') || pick('content')).slice(0, 800);
         const pubRaw = pick('pubDate') || pick('published') || pick('updated') || pick('dc:date');
         const publishedAt = pubRaw && Number.isFinite(Date.parse(pubRaw)) ? new Date(pubRaw).toISOString() : syncedAt;
+        const authors = extractFeedAuthors(block);
         const tagList = [];
         for (const cm of block.matchAll(/<category(?:[^>]*term=["']([^"']+)["'][^>]*)?\/?>(?:([\s\S]*?)<\/category>)?/gi)) {
           const val = decodeXmlEntities(cm[1] || cm[2] || '').slice(0, 24);
           if (val && !tagList.includes(val) && tagList.length < 4) tagList.push(val);
         }
-        if (!title) continue;
         checked++;
-        const exists = link
-          ? db.prepare('SELECT 1 FROM news WHERE title = ? OR url = ? LIMIT 1').get(title, link)
-          : db.prepare('SELECT 1 FROM news WHERE title = ? LIMIT 1').get(title);
-        if (!exists) {
-          db.prepare(
-            "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, 'rss', ?, ?, 0, 1, ?, ?)",
-          ).run(
-            uid('NEWS'),
+        const inserted = insertRealNewsItem(
+          db,
+          {
             title,
-            feed.name,
-            link,
+            url: link,
+            source: feed.name,
+            authors,
+            venue: hostLabel(link),
             summary,
-            feed.category || '行业热点',
-            JSON.stringify(tagList),
+            category: feed.category || '行业热点',
+            tags: tagList,
             publishedAt,
-            syncedAt,
-          );
-          added++;
-        }
+            fetchSource: 'rss',
+          },
+          'rss',
+        );
+        if (inserted.ok && !inserted.skipped) added++;
         perFeed++;
       }
     } catch (err) {
@@ -417,14 +525,18 @@ export async function handleMiscRoutes(req, res, url, path) {
     return ok(res, { total });
   }
 
-  // ── AI AGENT & PROVIDER ───────────────────────────────────────────────
+  // ── AI AGENT & PROVIDER (DeepSeek 配置仅系统管理员 superadmin 可访问) ────
   if (path === '/agent/provider') {
     const user = requireUser(req);
-    requirePerm(user, 'action:manage.permissions', '没有维护大模型配置权限');
+    if (!user.isSuperadmin) {
+      throw new HttpError(403, '仅系统管理员可查看和修改 DeepSeek 大模型配置');
+    }
     if (req.method === 'GET') return ok(res, getProviderPublic());
     if (req.method === 'POST') {
-      const result = await handleProviderAction(await readJsonBody(req));
-      recordAudit(user.name, '更新 AI 模型提供方配置', user.id, true);
+      const body = await readJsonBody(req);
+      const result = await handleProviderAction(body);
+      const actLabel = body.action === 'test' ? '测试 DeepSeek 连接' : body.action === 'restore' ? '恢复服务器 DeepSeek 配置' : '更新 DeepSeek 模型配置';
+      recordAudit(user.name, actLabel, user.id, true);
       return ok(res, result);
     }
   }
@@ -456,6 +568,7 @@ export async function handleMiscRoutes(req, res, url, path) {
   if (path === '/agent/chat' && req.method === 'POST') {
     const user = requireUser(req);
     requirePerm(user, 'action:agent.chat', '没有智能体对话权限');
+    enforceLlmQuota(user);
     const body = await readJsonBody(req);
     const message = String(body.message || '').trim().slice(0, 4000);
     if (!message) throw new HttpError(400, '请输入消息内容');
@@ -591,11 +704,11 @@ export async function handleMiscRoutes(req, res, url, path) {
     return ok(res, getEmailLogs(100));
   }
 
-  // ── NEWS ──────────────────────────────────────────────────────────────
+  // ── NEWS (行业前沿与学术热点中心 · 面向实验室全体成员) ─────────────────────
   if (path === '/news' && req.method === 'GET') {
     const user = requireUser(req);
-    requirePerm(user, 'page:news', '没有查看动态权限');
-    const rows = db.prepare('SELECT * FROM news ORDER BY pinned DESC, published_at DESC, created DESC LIMIT 100').all();
+    requirePerm(user, 'page:news', '没有查看行业前沿与动态权限');
+    const rows = db.prepare('SELECT * FROM news ORDER BY pinned DESC, published_at DESC, created DESC LIMIT 120').all();
     return ok(
       res,
       rows.map((n) => ({
@@ -606,12 +719,61 @@ export async function handleMiscRoutes(req, res, url, path) {
         summary: n.summary,
         category: n.category || '行业热点',
         tags: parseJsonSafe(n.tags, []),
+        authors: n.authors || '',
+        venue: n.venue || '',
         pinned: Boolean(n.pinned),
-        showOnHome: n.show_on_home !== 0,
         publishedAt: n.published_at,
         fetchSource: n.fetch_source,
       })),
     );
+  }
+
+  if (path === '/news/meta' && req.method === 'GET') {
+    const user = requireUser(req);
+    requirePerm(user, 'page:news', '没有查看行业前沿与动态权限');
+    const pubLlm = getProviderPublic();
+    return ok(res, {
+      config: getIndustryNewsConfig(),
+      lastSync: getKv('news_last_sync', null),
+      llmStatus: user.isSuperadmin
+        ? { ...pubLlm, canConfigure: true }
+        : { keySet: pubLlm.keySet, canConfigure: false },
+      envFeedCount: NEWS_RSS_URLS.length,
+      categories: ['行业热点', '学术前沿', '开源与技术', '竞赛与赛事', 'AI 快报'],
+    });
+  }
+
+  if (path === '/news/config' && req.method === 'POST') {
+    const user = requireUser(req);
+    requirePerm(user, 'action:news.manage', '没有管理行业热点源权限');
+    const body = await readJsonBody(req);
+    const cur = getIndustryNewsConfig();
+    const feeds = Array.isArray(body.feeds)
+      ? body.feeds
+          .slice(0, 40)
+          .map((f, idx) => {
+            const feedUrl = String(f.url || '').trim();
+            if (feedUrl && !/^https?:\/\//i.test(feedUrl)) {
+              throw new HttpError(400, `订阅源链接须以 http:// 或 https:// 开头：${feedUrl}`);
+            }
+            return {
+              id: String(f.id || uid(`feed${idx}`)),
+              name: String(f.name || '').trim().slice(0, 40) || '自定义行业源',
+              url: feedUrl.slice(0, 300),
+              category: String(f.category || '行业热点').trim().slice(0, 24) || '行业热点',
+              enabled: Boolean(f.enabled && feedUrl),
+            };
+          })
+          .filter((f) => f.url)
+      : cur.feeds;
+    const next = {
+      autoPlay: body.autoPlay !== false,
+      intervalSec: Math.max(3, Math.min(30, Math.round(Number(body.intervalSec || cur.intervalSec || 6)))),
+      feeds,
+    };
+    setKv('industry_news_config', next);
+    recordAudit(user.name, `更新行业前沿订阅源与播报配置（已启用 ${feeds.filter((f) => f.enabled).length} 个源）`, user.id);
+    return ok(res, { config: next });
   }
 
   if (path === '/news/create' && req.method === 'POST') {
@@ -619,39 +781,118 @@ export async function handleMiscRoutes(req, res, url, path) {
     requirePerm(user, 'action:news.manage', '没有发布动态权限');
     const body = await readJsonBody(req);
     const title = String(body.title || '').trim();
-    if (!title || title.length > 120) throw new HttpError(400, '标题须为 1–120 字');
-    const link = String(body.url || '').trim();
-    if (link && !/^https?:\/\//i.test(link)) throw new HttpError(400, '原文链接须以 http:// 或 https:// 开头');
-    const id = uid('NEWS');
-    const now = nowIso();
-    const publishedAt = body.publishedAt && Number.isFinite(Date.parse(body.publishedAt)) ? new Date(body.publishedAt).toISOString() : now;
-    const category = String(body.category || '行业热点').trim().slice(0, 24) || '行业热点';
-    const rawTags = Array.isArray(body.tags)
-      ? body.tags
-      : String(body.tags || '').split(/[,，、\s]+/);
-    const tags = [...new Set(rawTags.map((s) => String(s || '').trim().slice(0, 20)).filter(Boolean))].slice(0, 5);
-    const pinned = body.pinned ? 1 : 0;
-    const showOnHome = body.showOnHome === false ? 0 : 1;
-    db.prepare(
-      "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?)",
-    ).run(id, title, String(body.source || '').trim().slice(0, 40), link, String(body.summary || '').trim().slice(0, 2000), category, JSON.stringify(tags), pinned, showOnHome, publishedAt, now);
-    recordAudit(user.name, `发布实时动态「${title}」`, user.id);
-    return ok(res, { id });
+    if (!title || title.length > 160) throw new HttpError(400, '标题须为 1–160 字');
+    const link = normalizeExternalUrl(body.url);
+    if (!link) throw new HttpError(400, '请填写有效的原文跳转链接（必须以 http:// 或 https:// 开头）');
+    const inserted = insertRealNewsItem(
+      db,
+      {
+        title,
+        url: link,
+        source: body.source || hostLabel(link),
+        authors: body.authors,
+        venue: body.venue || hostLabel(link),
+        summary: body.summary,
+        category: body.category || '行业热点',
+        tags: body.tags,
+        pinned: Boolean(body.pinned),
+        publishedAt: body.publishedAt,
+        fetchSource: 'manual',
+      },
+      'manual',
+    );
+    if (!inserted.ok) throw new HttpError(400, inserted.reason || '保存失败');
+    if (inserted.skipped) throw new HttpError(409, '该链接或标题的新闻已存在，无需重复录入');
+    recordAudit(user.name, `录入外部行业资讯「${title}」`, user.id);
+    return ok(res, { id: inserted.id });
   }
 
   if (path === '/llm/status' && req.method === 'GET') {
-    requireUser(req);
+    const user = requireUser(req);
+    if (!user.isSuperadmin) {
+      throw new HttpError(403, '仅系统管理员可查看 DeepSeek 配置详情');
+    }
     return ok(res, getProviderPublic());
   }
 
   if (path === '/news/sync' && req.method === 'POST') {
     const user = requireUser(req);
-    if (!user.can('action:news.manage') && !user.can('action:homepage.edit')) {
-      throw new HttpError(403, '没有同步行业热点源权限');
+    requirePerm(user, 'action:news.manage', '没有同步行业热点源权限');
+    const body = await readJsonBody(req).catch(() => ({}));
+    if (body.enableDefaults) {
+      const cfg = getIndustryNewsConfig();
+      cfg.feeds = (cfg.feeds || []).map((f) => ({ ...f, enabled: true }));
+      setKv('industry_news_config', cfg);
     }
     const result = await refreshRssNewsIfConfigured();
-    recordAudit(user.name, `手动同步行业热点源（新增 ${result.added} 条）`, user.id);
+    recordAudit(user.name, `同步行业前沿热点源（新增 ${result.added} 条）`, user.id);
     return ok(res, result);
+  }
+
+  if (path === '/news/ai-brief' && req.method === 'POST') {
+    const user = requireUser(req);
+    requirePerm(user, 'action:news.manage', '没有生成 AI 行业快报权限');
+    const body = await readJsonBody(req).catch(() => ({}));
+    const recent = db
+      .prepare('SELECT title, source, url, summary FROM news ORDER BY pinned DESC, published_at DESC LIMIT 12')
+      .all();
+    const brief = await generateIndustryBriefingWithLlm(recent);
+    let publishedId = '';
+    if (body.publish) {
+      const id = uid('NEWS');
+      const now = nowIso();
+      const title = String(body.title || brief.title || '行业速读快报').trim().slice(0, 120);
+      const summary = String(body.summary || brief.summary || '').trim().slice(0, 2000);
+      const firstUrl = recent.find((r) => normalizeExternalUrl(r.url))?.url || '';
+      db.prepare(
+        "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, authors, venue, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, 'llm', 'AI 快报', ?, ?, 'AI 聚合快报', 1, 1, ?, ?)",
+      ).run(
+        id,
+        title,
+        brief.mode === 'llm' ? `DeepSeek (${brief.model})` : 'AI 聚合快报',
+        firstUrl,
+        summary,
+        JSON.stringify(brief.tags || ['AI 快报', '行业速读']),
+        brief.mode === 'llm' ? `DeepSeek · ${brief.model}` : '自动聚合摘要',
+        now,
+        now,
+      );
+      publishedId = id;
+      recordAudit(user.name, `发布 AI 行业速读快报「${title}」`, user.id);
+    }
+    return ok(res, { ...brief, publishedId });
+  }
+
+  if (path === '/news/ai-summarize' && req.method === 'POST') {
+    const user = requireUser(req);
+    requirePerm(user, 'page:news', '没有使用资讯速读权限');
+    enforceLlmQuota(user);
+    const body = await readJsonBody(req);
+    let item = { title: body.title, source: body.source, summary: body.summary };
+    if (body.id) {
+      const row = db.prepare('SELECT * FROM news WHERE id = ?').get(String(body.id));
+      if (!row) throw new HttpError(404, '资讯条目不存在');
+      item = { title: row.title, source: row.source, summary: row.summary };
+    }
+    const result = await summarizeInsightWithLlm(item);
+    if (body.id && body.save && user.can('action:news.manage') && result.mode === 'llm') {
+      db.prepare('UPDATE news SET summary = ? WHERE id = ?').run(result.summary, String(body.id));
+      recordAudit(user.name, `使用 DeepSeek 提炼资讯摘要（${body.id}）`, user.id);
+    }
+    return ok(res, result);
+  }
+
+  const newsPin = /^\/news\/([^/]+)\/pin$/.exec(path);
+  if (newsPin && req.method === 'POST') {
+    const user = requireUser(req);
+    requirePerm(user, 'action:news.manage', '没有置顶动态权限');
+    const id = decodeURIComponent(newsPin[1]);
+    const row = db.prepare('SELECT id, pinned, title FROM news WHERE id = ?').get(id);
+    if (!row) throw new HttpError(404, '资讯不存在');
+    const nextPinned = row.pinned ? 0 : 1;
+    db.prepare('UPDATE news SET pinned = ? WHERE id = ?').run(nextPinned, id);
+    recordAudit(user.name, `${nextPinned ? '置顶' : '取消置顶'}行业资讯「${row.title}」`, user.id);
+    return ok(res, { id, pinned: Boolean(nextPinned) });
   }
 
   const newsDel = /^\/news\/([^/]+)\/delete$/.exec(path);
@@ -660,7 +901,7 @@ export async function handleMiscRoutes(req, res, url, path) {
     requirePerm(user, 'action:news.manage', '没有删除动态权限');
     const id = decodeURIComponent(newsDel[1]);
     db.prepare('DELETE FROM news WHERE id = ?').run(id);
-    recordAudit(user.name, `删除实时动态（${id}）`, user.id);
+    recordAudit(user.name, `删除行业资讯（${id}）`, user.id);
     return ok(res, { ok: true });
   }
 
@@ -791,9 +1032,9 @@ export async function handleMiscRoutes(req, res, url, path) {
     const body = await readJsonBody(req);
     const name = String(body.name || '').trim().slice(0, 60);
     if (!name) throw new HttpError(400, '请输入令牌名称');
-    const allowedScopes = ['read:assets', 'read:loans', 'read:tasks'];
+    const allowedScopes = ['read:assets', 'read:loans', 'read:tasks', 'read:news', 'write:news'];
     const scopes = [...new Set((Array.isArray(body.scopes) ? body.scopes : []).filter((s) => allowedScopes.includes(s)))];
-    if (!scopes.length) throw new HttpError(400, '请至少选择一个只读权限范围');
+    if (!scopes.length) throw new HttpError(400, '请至少选择一个权限范围');
 
     const rawToken = `lab_${crypto.randomBytes(24).toString('hex')}`;
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -805,13 +1046,17 @@ export async function handleMiscRoutes(req, res, url, path) {
 
     const origin = BASE_URL || `http://${req.headers.host || '127.0.0.1'}`;
     const aiInstruction = [
-      '你是「具身智能实验室」管理平台的只读数据助手。',
+      '你是「具身智能实验室」管理平台的外部集成客户端。',
       '认证方式：请求头携带 Authorization: Bearer <令牌>',
       '',
-      '可用只读接口：',
-      ...scopes.map((s) => `- GET ${origin}/api/openapi/${s.replace('read:', '')}`),
+      '可用接口：',
+      ...scopes.map((s) =>
+        s === 'write:news'
+          ? `- POST ${origin}/api/openapi/news/ingest  （批量/单条推送抓取的真实行业新闻，必填 title 与 http(s) url）`
+          : `- GET ${origin}/api/openapi/${s.replace('read:', '')}`,
+      ),
     ].join('\n');
-    recordAudit(user.name, `创建只读 API 令牌「${name}」`, user.id, true);
+    recordAudit(user.name, `创建 API 令牌「${name}」（${scopes.join(', ')}）`, user.id, true);
     return ok(res, { id, token: rawToken, expiresAt, aiInstruction });
   }
 
@@ -825,7 +1070,74 @@ export async function handleMiscRoutes(req, res, url, path) {
     return ok(res, { ok: true });
   }
 
-  // ── OPENAPI READ-ONLY BEARER ENDPOINTS ────────────────────────────────
+  // ── OPENAPI BEARER ENDPOINTS (READ + AUTOMATION NEWS INGEST) ──────────
+  if (path === '/openapi/news/ingest' && req.method === 'POST') {
+    let actorName = '自动化抓取任务';
+    let actorId = null;
+    if (req.headers.authorization) {
+      const auth = authenticateBearer(req, 'write:news');
+      actorName = `爬虫令牌(${auth.token?.name || 'API'})`;
+      actorId = auth.user?.id || null;
+    } else {
+      const user = requireUser(req);
+      requirePerm(user, 'action:news.manage', '没有推送外部资讯权限');
+      actorName = user.name;
+      actorId = user.id;
+    }
+    const body = await readJsonBody(req, 5 * 1024 * 1024);
+    const items = Array.isArray(body?.items) ? body.items : Array.isArray(body) ? body : [body];
+    if (!items.length) throw new HttpError(400, '请提供至少一条抓取的新闻数据');
+    if (items.length > 100) throw new HttpError(400, '单次最多推送 100 条资讯');
+
+    let inserted = 0;
+    let skipped = 0;
+    const rejected = [];
+    const ids = [];
+    items.forEach((raw, idx) => {
+      const r = insertRealNewsItem(db, raw, 'crawler');
+      if (!r.ok) {
+        rejected.push({ index: idx, title: String(raw?.title || '').slice(0, 60), reason: r.reason });
+      } else if (r.skipped) {
+        skipped++;
+      } else {
+        inserted++;
+        ids.push(r.id);
+      }
+    });
+    if (inserted > 0) {
+      setKv('news_last_sync', { syncedAt: nowIso(), added: inserted, checked: items.length, feedCount: 1, errors: [] });
+      recordAudit(actorName, `自动抓取写入 ${inserted} 条外部行业资讯（去重跳过 ${skipped} 条）`, actorId);
+    }
+    return ok(res, { inserted, skipped, rejected, ids });
+  }
+
+  if (path === '/openapi/news' && req.method === 'GET') {
+    try {
+      authenticateBearer(req, 'read:news');
+    } catch {
+      authenticateBearer(req, 'write:news');
+    }
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 50)));
+    const rows = db
+      .prepare('SELECT id, title, source, url, authors, venue, category, tags, fetch_source, published_at, created FROM news ORDER BY published_at DESC, created DESC LIMIT ?')
+      .all(limit);
+    return ok(
+      res,
+      rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        source: r.source,
+        url: r.url,
+        authors: r.authors || '',
+        venue: r.venue || '',
+        category: r.category || '行业热点',
+        tags: parseJsonSafe(r.tags, []),
+        fetchSource: r.fetch_source,
+        publishedAt: r.published_at,
+      })),
+    );
+  }
+
   const openMatch = /^\/openapi\/(assets|loans|tasks)$/.exec(path);
   if (openMatch && req.method === 'GET') {
     const kind = openMatch[1];

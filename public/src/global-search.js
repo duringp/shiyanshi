@@ -10,7 +10,7 @@ const SEARCH_TYPES = {
   forum: {label:'社区帖子', icon:'chat', pages:['forum'], remote:true},
   announcement: {label:'公告', icon:'bell', pages:['announcements','notifications'], remote:true},
   notification: {label:'我的通知', icon:'bell', pages:['notifications'], remote:true},
-  news: {label:'实验室动态', icon:'wifi', pages:['news'], remote:true},
+  news: {label:'行业前沿', icon:'wifi', pages:['news'], remote:true},
   loan: {label:'借用', icon:'swap', pages:['loans']},
   leave: {label:'请假', icon:'calendar', pages:['leaves']},
 };

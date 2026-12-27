@@ -1,13 +1,78 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Script } from 'node:vm';
-import { BASE_URL, PUBLIC_DIR, TRUST_PROXY } from './config.mjs';
+import { BASE_PATH, BASE_URL, PUBLIC_DIR, TRUST_PROXY } from './config.mjs';
 import { MIME_TYPES } from './http.mjs';
 import { publicHomepage } from './routes/homepage.mjs';
 import { digest, precompress, sendText } from './transfer.mjs';
 
 const read = (file) => readFile(path.join(PUBLIC_DIR, file), 'utf8');
 const files = new Map();
+
+function buildBasePathShim(base) {
+  if (!base) return '';
+  const code = `(function(){
+  var B=${JSON.stringify(base)};
+  window.__APP_BASE__=B;
+  var RO=/^\\/(api|media|assets|src|login|events|sitemap\\.xml|robots\\.txt)(?:[/?#]|$)/;
+  function P(u){
+    if(typeof u!=='string'||!u)return u;
+    if(u.indexOf(location.origin+'/')===0)return location.origin+P(u.slice(location.origin.length));
+    if(u===B||u.indexOf(B+'/')===0)return u;
+    if(u==='/'||u.indexOf('/?')===0||u.indexOf('/#')===0)return B+u;
+    if(RO.test(u))return B+u;
+    return u;
+  }
+  window.__appUrl=P;
+  function H(s){
+    if(typeof s!=='string'||s.indexOf('/')<0)return s;
+    return s.replace(/\\b(href|src|poster|data-src)=(["'])([^"']*)\\2/gi,function(m,a,q,v){return a+'='+q+P(v)+q;});
+  }
+  var of=window.fetch;
+  if(of)window.fetch=function(i,o){
+    if(typeof i==='string')i=P(i);
+    else if(i instanceof URL)i=P(i.href);
+    else if(typeof Request!=='undefined'&&i instanceof Request){var nu=P(i.url);if(nu!==i.url)i=new Request(nu,i);}
+    return of.call(this,i,o);
+  };
+  var OE=window.EventSource;
+  if(OE){
+    function ES(u,o){return o!==undefined?new OE(P(String(u)),o):new OE(P(String(u)));}
+    ES.prototype=OE.prototype;ES.CONNECTING=OE.CONNECTING;ES.OPEN=OE.OPEN;ES.CLOSED=OE.CLOSED;
+    window.EventSource=ES;
+  }
+  var ox=XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open=function(m,u){var a=[].slice.call(arguments);a[1]=P(String(u||''));return ox.apply(this,a);};
+  var ow=window.open;
+  if(ow)window.open=function(u){var a=[].slice.call(arguments);if(typeof u==='string')a[0]=P(u);return ow.apply(this,a);};
+  var sa=Element.prototype.setAttribute;
+  Element.prototype.setAttribute=function(n,v){
+    if(/^(href|src|poster|data-src)$/i.test(String(n)))v=P(String(v));
+    return sa.call(this,n,v);
+  };
+  var ih=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+  if(ih&&ih.set)Object.defineProperty(Element.prototype,'innerHTML',{configurable:true,get:ih.get,set:function(v){ih.set.call(this,H(v));}});
+  var ia=Element.prototype.insertAdjacentHTML;
+  if(ia)Element.prototype.insertAdjacentHTML=function(p,v){return ia.call(this,p,H(v));};
+  [['HTMLImageElement','src'],['HTMLAnchorElement','href'],['HTMLIFrameElement','src'],['HTMLMediaElement','src'],['HTMLVideoElement','poster'],['HTMLScriptElement','src'],['HTMLLinkElement','href'],['HTMLSourceElement','src']].forEach(function(pair){
+    var C=window[pair[0]],k=pair[1],d=C&&Object.getOwnPropertyDescriptor(C.prototype,k);
+    if(d&&d.set)Object.defineProperty(C.prototype,k,{configurable:true,get:d.get,set:function(v){d.set.call(this,P(String(v)));}});
+  });
+})();`;
+  new Script(code, { filename: 'base-path-shim.js' });
+  return '<script>' + code + '</script>\n';
+}
+
+function rewriteStaticHtml(html, base) {
+  if (!base) return html;
+  const shim = buildBasePathShim(base);
+  return html
+    .replace('<head>', '<head>\n' + shim)
+    .replace(/\b(href|src)=(["'])(\/(?:login|assets|src|media|sitemap\.xml|robots\.txt)(?:[/?#][^"']*)?|\/)\2/gi, (m, a, q, v) => {
+      if (v === base || v.startsWith(base + '/')) return m;
+      return `${a}=${q}${base}${v}${q}`;
+    });
+}
 
 function escHtml(v) {
   return String(v ?? '')
@@ -25,7 +90,7 @@ function resolveOrigin(req) {
   if (BASE_URL) return BASE_URL;
   const proto = String((TRUST_PROXY && req.headers['x-forwarded-proto']) || 'http').split(',')[0].trim();
   const host = String((TRUST_PROXY && req.headers['x-forwarded-host']) || req.headers.host || '127.0.0.1').split(',')[0].trim();
-  return `${proto}://${host}`.replace(/\/+$/, '');
+  return `${proto}://${host}${BASE_PATH}`.replace(/\/+$/, '');
 }
 
 function absUrl(origin, target) {
@@ -37,8 +102,8 @@ function absUrl(origin, target) {
 
 async function asset(name, ext, text) {
   const hash = digest(text);
-  const url = (name === 'site' ? '/assets/' : '/src/') + name + '.' + hash + ext;
-  files.set(url, {
+  const internalUrl = (name === 'site' ? '/assets/' : '/src/') + name + '.' + hash + ext;
+  files.set(internalUrl, {
     variants: await precompress(Buffer.from(text)),
     headers: {
       'Content-Type': MIME_TYPES[ext],
@@ -47,7 +112,7 @@ async function asset(name, ext, text) {
       'X-Content-Type-Options': 'nosniff',
     },
   });
-  return url;
+  return BASE_PATH + internalUrl;
 }
 
 // The HTML remains the source of truth for script order. Keep seed.js mock-only.
@@ -89,39 +154,30 @@ async function documentFile(html) {
 
 const marker = '<template id="workspace-assets">';
 const [entry, workspace] = (await read('login/index.html')).split(marker);
-const login = await documentFile(
+const loginHtml = rewriteStaticHtml(
   (await bundle(entry, 'entry')) + marker + (await bundle(workspace, 'workspace')),
+  BASE_PATH,
 );
+const login = await documentFile(loginHtml);
+const diagramFrame = BASE_PATH
+  ? await documentFile(
+      (await read('src/diagrams/frame.html')).replaceAll('src="/src/', `src="${BASE_PATH}/src/`),
+    )
+  : null;
 let home = await read('index.html');
 for (const [file] of home.matchAll(/\/assets\/site-opt-[\da-f]+\.(?:js|css)/g)) {
   home = home.replaceAll(file, await asset('site', path.extname(file), await read(file)));
 }
+home = rewriteStaticHtml(home, BASE_PATH);
 let lastHome;
 function applySeoAndShare(template, pub, origin) {
   const share = pub.share || {};
   const title = share.title || '具身智能实验室 · 湖南科技学院';
-  const description = share.description || '具身智能实验室官方主页，汇聚学术成果与行业实时热点。';
-  const keywords = share.keywords || '具身智能实验室,机器人,行业热点,学术成果';
+  const description = share.description || '湖南科技学院具身智能实验室官方主页——以赛促学、软硬结合，深耕物联网、电子设计与无人机智能导航三大赛道。';
+  const keywords = share.keywords || '具身智能实验室,湖南科技学院,电子设计竞赛,物联网竞赛,智能导航大赛,无人机,嵌入式';
   const siteName = share.siteName || '具身智能实验室';
   const pageUrl = `${origin}/`;
   const ogImage = absUrl(origin, share.ogImage || '/assets/img/hero.webp');
-
-  const ldItems = [
-    ...(pub.insights?.news || []).slice(0, 6).map((n) => ({
-      '@type': 'NewsArticle',
-      headline: n.title,
-      description: n.summary || n.title,
-      datePublished: n.publishedAt,
-      url: n.url || `${origin}/#insight=${encodeURIComponent(n.id)}`,
-      publisher: { '@type': 'Organization', name: n.source || siteName },
-    })),
-    ...(pub.insights?.achievements || []).slice(0, 6).map((a) => ({
-      '@type': 'CreativeWork',
-      name: a.title,
-      description: a.summary || a.title,
-      url: a.url || `${origin}/#insight=${encodeURIComponent(a.id)}`,
-    })),
-  ];
 
   const ldJson = JSON.stringify({
     '@context': 'https://schema.org',
@@ -139,19 +195,6 @@ function applySeoAndShare(template, pub, origin) {
         url: pageUrl,
         description,
       },
-      ...(ldItems.length
-        ? [
-            {
-              '@type': 'ItemList',
-              name: '学术成果与行业实时热点',
-              itemListElement: ldItems.map((item, idx) => ({
-                '@type': 'ListItem',
-                position: idx + 1,
-                item,
-              })),
-            },
-          ]
-        : []),
     ],
   }).replaceAll('<', '\\u003c');
 
@@ -162,7 +205,6 @@ function applySeoAndShare(template, pub, origin) {
     `<meta name="twitter:description" content="${escHtml(description)}">`,
     `<meta name="twitter:image" content="${escHtml(ogImage)}">`,
     `<link rel="canonical" href="${escHtml(pageUrl)}">`,
-    `<link rel="alternate" type="application/rss+xml" title="${escHtml(siteName)} · 学术成果与行业前沿" href="${escHtml(origin)}/rss.xml">`,
     `<script type="application/ld+json">${ldJson}</script>`,
   ].join('\n');
 
@@ -178,14 +220,14 @@ function applySeoAndShare(template, pub, origin) {
 }
 
 function homepage(req) {
-  // Recompute the public shape so timed recruitment changes and live news updates stay fresh.
+  // Recompute the public shape so timed recruitment changes don't depend on a write.
   const origin = resolveOrigin(req);
   const pub = publicHomepage();
   const json = JSON.stringify(pub).replaceAll('<', '\\u003c');
   const cacheKey = `${origin}\n${json}`;
   if (lastHome?.cacheKey !== cacheKey) {
     const html = applySeoAndShare(home, pub, origin).replace(
-      '<script src="/assets/site.',
+      `<script src="${BASE_PATH}/assets/site.`,
       (match) => '<script type="application/json" id="hp-bootstrap">' + json + '</script>\n' + match,
     );
     lastHome = { cacheKey, file: documentFile(html) };
@@ -206,63 +248,11 @@ function buildRobots(origin) {
 
 function buildSitemap(origin) {
   const today = new Date().toISOString().slice(0, 10);
-  const urls = [
-    { loc: `${origin}/`, changefreq: 'daily', priority: '1.0' },
-    { loc: `${origin}/rss.xml`, changefreq: 'hourly', priority: '0.7' },
-  ];
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...urls.map(
-      (u) =>
-        `  <url><loc>${escXml(u.loc)}</loc><lastmod>${today}</lastmod><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`,
-    ),
+    `  <url><loc>${escXml(origin)}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
     '</urlset>',
-    '',
-  ].join('\n');
-}
-
-function buildRss(origin) {
-  const pub = publicHomepage();
-  const share = pub.share || {};
-  const title = share.title || '具身智能实验室';
-  const desc = share.description || '学术成果与行业实时热点';
-  const items = [];
-  for (const n of pub.insights?.news || []) {
-    items.push({
-      guid: n.id,
-      title: `[${n.category || '行业热点'}] ${n.title}`,
-      link: n.url || `${origin}/#insight=${encodeURIComponent(n.id)}`,
-      description: n.summary || n.title,
-      author: n.source || share.siteName || '具身智能实验室',
-      pubDate: Number.isFinite(Date.parse(n.publishedAt)) ? new Date(n.publishedAt).toUTCString() : new Date().toUTCString(),
-    });
-  }
-  for (const a of pub.insights?.achievements || []) {
-    const parsedDate = a.date && Number.isFinite(Date.parse(a.date)) ? new Date(a.date) : new Date();
-    items.push({
-      guid: a.id,
-      title: `[成果] ${a.title}`,
-      link: a.url || `${origin}/#insight=${encodeURIComponent(a.id)}`,
-      description: [a.venue, a.authors, a.summary].filter(Boolean).join(' · '),
-      author: a.authors || share.siteName || '具身智能实验室',
-      pubDate: parsedDate.toUTCString(),
-    });
-  }
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<rss version="2.0">',
-    '  <channel>',
-    `    <title>${escXml(title)} · 学术成果与行业前沿</title>`,
-    `    <link>${escXml(origin)}/</link>`,
-    `    <description>${escXml(desc)}</description>`,
-    '    <language>zh-CN</language>',
-    ...items.slice(0, 40).map(
-      (it) =>
-        `    <item><guid isPermaLink="false">${escXml(it.guid)}</guid><title>${escXml(it.title)}</title><link>${escXml(it.link)}</link><description>${escXml(it.description)}</description><author>${escXml(it.author)}</author><pubDate>${escXml(it.pubDate)}</pubDate></item>`,
-    ),
-    '  </channel>',
-    '</rss>',
     '',
   ].join('\n');
 }
@@ -286,17 +276,9 @@ export async function serveFrontend(req, res, pathname) {
     });
     return true;
   }
-  if (pathname === '/rss.xml') {
-    const text = buildRss(resolveOrigin(req));
-    await sendText(res, text, {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300',
-      'X-Content-Type-Options': 'nosniff',
-    });
-    return true;
-  }
   let file = files.get(pathname);
   if (['/login', '/login/', '/login/index.html'].includes(pathname)) file = login;
+  if (pathname === '/src/diagrams/frame.html' && diagramFrame) file = diagramFrame;
   if (pathname === '/' || pathname === '/index.html') file = await homepage(req);
   if (!file) return false;
   await sendText(res, file.variants.identity, { ...file.headers }, 200, file.variants);

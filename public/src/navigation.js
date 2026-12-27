@@ -9,25 +9,25 @@ const REVIEW_KINDS = {
 
 const SIDEBAR_LAYOUTS = {
   member: {
-    pinned: ['dashboard', 'tasks', 'levels', 'leaderboard', 'forum'],
+    pinned: ['dashboard', 'news', 'tasks', 'levels', 'leaderboard', 'forum'],
     groups: [
       ['daily', '实验室日常', 'calendar', ['checkins', 'leaves', 'seats', 'loans']],
       ['growth', '比赛与成长', 'trophy', ['competitions', 'recruit-ranking']],
-      ['more', '更多', 'grid', ['news', 'agent', 'logs']],
+      ['more', '更多', 'grid', ['agent', 'logs']],
     ],
   },
   assess: {
     pinned: ['my-assessment', 'levels', 'recruit-ranking'],
-    groups: [['daily', '实验室', 'grid', ['forum', 'seats']]],
+    groups: [['daily', '实验室', 'grid', ['forum', 'seats', 'news']]],
   },
   management: {
-    pinned: ['dashboard', 'review', 'forum'],
+    pinned: ['dashboard', 'review', 'news', 'forum'],
     groups: [
       ['learning', '任务与关卡', 'task', ['tasks', 'levels']],
       ['people', '成员与考核', 'users', ['members', 'groups', 'recruit-admin', 'my-assessment', 'recruit-ranking']],
       ['daily', '设备与日常', 'chip', ['assets', 'loans', 'checkins', 'leaves', 'seats']],
       ['growth', '比赛与成长', 'trophy', ['competitions', 'leaderboard']],
-      ['publishing', '信息发布', 'bell', ['announcements', 'updates', 'reminders', 'news']],
+      ['publishing', '信息发布', 'bell', ['announcements', 'updates', 'reminders']],
       ['settings', '系统设置', 'shield', ['email', 'permissions', 'homepage', 'login-logs', 'logs']],
       ['more', '更多', 'grid', ['agent']],
     ],

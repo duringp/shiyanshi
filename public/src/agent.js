@@ -98,7 +98,9 @@ function agentPage() {
       : '<small class="muted">AI 可记住你的偏好。</small>'
   }</div></section>`;
   const intro = !chat ? '只读模式，选择一条历史对话查看。'
-    : can('action:agent.operate') ? '可查询数据，代操作需要你确认。' : '可查询权限范围内的实验室数据。';
+    : can('action:agent.operate')
+      ? '由系统管理员统一配置的 DeepSeek 驱动，可查询数据，代操作需要你确认。'
+      : '由实验室统一接入的大模型提供服务，可查询权限范围内的实验室数据。';
   const newChat = chat ? btn(`${icon('plus')} 新对话`, 'agent-new', 'primary') : '';
   return `<div class="page-fit">${heading('智能体助手', intro, configure + newChat, 'AGENT / AI 助手')}<section class="agent-shell"><details class="agent-history" ${window.matchMedia('(max-width:768px)').matches?'':'open'}><summary>${chat ? (history?'对话历史与记忆':'我的记忆') : '对话历史'}</summary><aside class="agent-sidebar"><header class="agent-sidebar-head"><div>${icon('chat')}<strong>对话历史</strong></div>${chat ? '<button class="text-btn" data-action="agent-new">+ 新对话</button>' : ''}</header><div class="agent-conv-list">${
     agentListHtml()

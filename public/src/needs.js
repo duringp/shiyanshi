@@ -182,9 +182,14 @@ async function needDigestLoad(){
   finally{if(session===sessionGeneration){NEED_DIGEST.pending=false;forumRender();}}
 }
 
+function canConfigureDeepSeek(){
+  const u=me();
+  return !!(u && Array.isArray(u.roles) && u.roles.includes('superadmin'));
+}
+
 function digestReadiness(ready){
-  return ready?'已配置 DeepSeek 密钥。预览按已保存的设置生成，不会发布。':
-    '尚未配置 DeepSeek 密钥。可以保存排期，生成预览和自动发布需要密钥。'+(can('action:manage.permissions')?'请打开上方 DeepSeek 配置。':'请联系系统管理员。');
+  return ready?'已接入管理员配置的 DeepSeek 服务，全员与定时任务均可正常使用。':
+    '尚未配置 DeepSeek 密钥。可以保存排期，生成预览和自动发布需要密钥。'+(canConfigureDeepSeek()?'请点击上方「DeepSeek 配置」填入密钥。':'请联系系统管理员配置。');
 }
 function needDigestPage(){
   const data=NEED_DIGEST.data;
@@ -209,7 +214,7 @@ function needDigestPage(){
 }
 
 function deepSeekConfigButton(){
-  return can('action:manage.permissions')?btn(`${icon('tool')} DeepSeek 配置`,'forum-llm-config'):'';
+  return canConfigureDeepSeek()?btn(`${icon('tool')} DeepSeek 配置`,'forum-llm-config'):'';
 }
 
 function providerRequest(data){
@@ -235,18 +240,19 @@ function providerSaved(data, message){
 }
 
 async function deepSeekConfig(){
+  requirePermission(canConfigureDeepSeek(),'仅系统管理员可配置 DeepSeek 大模型');
   const config=await providerRequest();
   const label=config.keyNeedsReplacement?'密钥无法读取，请输入新密钥。':config.keySet
-    ?`密钥已配置，来源为${config.keySource==='web'?'网页设置':'服务器环境变量'}。`:'当前尚未配置 API 密钥。';
+    ?`密钥已配置，来源为${config.keySource==='web'?'管理员后台设置':'服务器环境变量'}。`:'当前尚未配置 API 密钥。';
   const bases=config.allowedBaseUrls.map(url=>[url,url]);
   const models=(config.recommendedModels||['deepseek-chat','deepseek-reasoner']).map(m=>`<option value="${esc(m)}">`).join('');
-  modal('DeepSeek 配置',`<p class="muted">智能体助手、AI 需求简报与官网行业热点快报共用这份 DeepSeek 配置。保存后立即生效（密钥加密存入服务器 SQLite）。</p>
+  modal('DeepSeek 配置（仅管理员）',`<p class="muted">仅系统管理员可配置；保存后，系统内所有成员使用智能体助手、行业前沿 AI 速读及社区需求简报时，均统一调用此处配置的 DeepSeek 额度（API 密钥仅加密保存在服务端，不对任何成员暴露）。</p>
     <div class="field"><label for="deepseek-base">API 地址</label><select id="deepseek-base" name="baseUrl">${options(bases,config.baseUrl)}</select></div>
     <div class="field"><label for="deepseek-model">模型名称</label><input id="deepseek-model" name="model" list="deepseek-models" value="${esc(config.model)}" maxlength="128" required><datalist id="deepseek-models">${models}</datalist><small class="muted">推荐：deepseek-chat（V3 通用对话/速读）或 deepseek-reasoner（R1 深度推理）</small></div>
-    <div class="field"><label for="deepseek-key">API 密钥</label><input id="deepseek-key" name="apiKey" type="password" autocomplete="new-password" maxlength="128" placeholder="${config.keySet?'留空保留当前密钥':'输入你的 sk-... DeepSeek API Key'}" aria-describedby="deepseek-key-status">
+    <div class="field"><label for="deepseek-key">API 密钥</label><input id="deepseek-key" name="apiKey" type="password" autocomplete="new-password" maxlength="128" placeholder="${config.keySet?'留空保留当前密钥（切换 API 地址需重填）':'输入你的 sk-... DeepSeek API Key'}" aria-describedby="deepseek-key-status">
     <small id="deepseek-key-status" class="muted">${label}</small></div>
     <input type="hidden" name="revision" value="${config.revision}"><div id="deepseek-test-status" role="status"></div>`,
-    '保存配置',async values=>{const data=await providerRequest(providerPayload(values,'save'));providerSaved(data,'DeepSeek 配置已保存');},
+    '保存配置',async values=>{const data=await providerRequest(providerPayload(values,'save'));providerSaved(data,'DeepSeek 配置已保存，已对全系统成员生效');},
     btn('测试连接','forum-llm-test')+(config.hasOverride?btn('恢复服务器配置','forum-llm-restore') : ''));
   const input=document.querySelector('#deepseek-key');
   if(input)input.closest('dialog').addEventListener('close',()=>{input.value='';},{once:true});
@@ -255,6 +261,7 @@ async function deepSeekConfig(){
 Object.assign(window.FORUM_ACTIONS,{
   'forum-llm-config':deepSeekConfig,
   'forum-llm-test':async (_id,button)=>{
+    requirePermission(canConfigureDeepSeek(),'仅系统管理员可测试 DeepSeek 连接');
     const form=button.closest('#modal-form');
     if(!form.reportValidity())return;
     const box=form.querySelector('#deepseek-test-status');
@@ -265,6 +272,7 @@ Object.assign(window.FORUM_ACTIONS,{
     finally{button.disabled=submit.disabled=false;}
   },
   'forum-llm-restore':async (_id,button)=>{
+    requirePermission(canConfigureDeepSeek(),'仅系统管理员可恢复 DeepSeek 配置');
     if(!confirm('恢复后将使用服务器环境中的 DeepSeek 配置。确定恢复？'))return;
     const form=button.closest('#modal-form');
     button.disabled=true;

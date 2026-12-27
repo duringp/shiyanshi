@@ -73,9 +73,9 @@ storage/
 
 ## 已完整实现的系统模块
 
-- **官网展示与 CMS**：首屏视频/竖版适配、短片播放灯箱、作品轮播、瀑布流作品集、团队履历、招新状态实时联动、后台实时预览（`?preview=1`）、文案/图片裁剪/焦点构图/作品/团队/报名材料管理与恢复默认。
-- **官网学术成果与行业实时热点专区 & SEO/分享优化**：支持实时热点自动轮播播报、分类筛选与即时关键词搜索、沉浸式速读阅读弹窗（键盘 `←`/`→` 切换、直达分享链接 `/#insight=<id>`）、可视化 RSS/Atom 行业源管理与一键同步（预置 arXiv cs.RO / cs.CV / IEEE Spectrum / Hugging Face / ROS / 机器之心等推荐源），动态输出 Open Graph / Twitter Card / JSON-LD 结构化数据，并提供 `/sitemap.xml`、`/robots.txt` 与 `/rss.xml` 订阅。
-- **DeepSeek 大模型即插即用接口**：同时支持服务器 `.env`（`DEEPSEEK_API_KEY` / `LLM_API_KEY`）与管理后台「DeepSeek 配置」弹窗（AES-256-GCM 加密存储 + 一键测试连接，兼容 `deepseek-chat` 与 `deepseek-reasoner`），统一赋能智能体助手、社区 AI 需求简报、官网 AI 行业快报生成（`/api/homepage/insights/ai-brief`）与学术速读摘要提炼（`/api/homepage/insights/ai-summarize`）；未填 Key 时自动优雅降级。
+- **官网展示与 CMS & 分享/SEO 优化**：首屏视频/竖版适配、短片播放灯箱、作品轮播、瀑布流作品集、团队履历、招新状态实时联动、后台实时预览（`?preview=1`）、文案/图片裁剪/焦点构图/作品/团队/报名材料与「分享与 SEO」管理（动态输出 Open Graph / Twitter Card / JSON-LD 及 `/sitemap.xml`、`/robots.txt`）。
+- **管理端「行业前沿与实时热点」中心（面向实验室全体成员）**：置顶在管理平台侧栏，**严格只收录带真实 `http(s)://` 原文跳转链接与原始作者/媒体的外部资讯**（零伪造示例新闻），支持实时热点自动轮播、分类筛选与即时关键词搜索、点击标题直达原文 + 站内弹窗速读，内置 **8 个实测可用的行业 RSS/Atom 源**（量子位、IT之家、IEEE Spectrum Robotics、TechCrunch Robotics、arXiv cs.RO / cs.CV、Hugging Face、少数派），并开放 **`POST /api/openapi/news/ingest`**（`write:news` Bearer Token）供外部 Python / n8n / 爬虫自动化批量抓取推送（自动去重与外链校验）。
+- **DeepSeek 大模型即插即用接口**：同时支持服务器 `.env`（`DEEPSEEK_API_KEY` / `LLM_API_KEY`）与管理后台「DeepSeek 配置」弹窗（AES-256-GCM 加密存储 + 一键测试连接，兼容 `deepseek-chat` 与 `deepseek-reasoner`），统一赋能智能体助手、社区 AI 需求简报、管理端「行业前沿」AI 行业快报生成（`/api/news/ai-brief`）与单篇速读摘要提炼（`/api/news/ai-summarize`）；未填 Key 时自动优雅降级。
 - **认证与权限体系**：RSA-OAEP 密码传输加密（`/api/auth/pubkey`）、scrypt 随机盐密码哈希、HttpOnly 数据库会话、细粒度 RBAC 权限矩阵、自定义角色、成员特例覆盖、动态侧边栏导航配置、乐观锁冲突检测、登录日志与操作审计日志。
 - **成员与硬件资产**：成员全生命周期管理、成员目录、成员个人主页与收藏、硬件模块录入/照片上传/维修/报废、借用审批→发放→归还申请→验收完整状态机、请假审批与销假。
 - **任务、比赛与技能关卡**：任务看板/批量派发/成果提交/验收评分/附件上传、比赛日历/统计/参赛意向、技能关卡连线图/全局与单关示例视频/作品提交审核/首通星级与经验等级成长档案。

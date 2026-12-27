@@ -40,7 +40,7 @@ export const ALL_NAV_ITEMS = [
   { id: 'announcements', label: '公告管理', icon: 'bell', permission: 'page:announcements', param: '', enabled: true },
   { id: 'updates', label: '平台更新管理', icon: 'history', permission: 'action:announcement.create', param: '', enabled: true },
   { id: 'reminders', label: '登录提醒', icon: 'bell', permission: 'action:announcement.create', param: '', enabled: true },
-  { id: 'news', label: '实时动态', icon: 'wifi', permission: 'page:news', param: '', enabled: true },
+  { id: 'news', label: '行业前沿', icon: 'wifi', permission: 'page:news', param: '', enabled: true },
   { id: 'email', label: '邮件通知', icon: 'mail', permission: 'page:email', param: '', enabled: true },
   { id: 'groups', label: '小组管理', icon: 'users', permission: 'page:groups', param: '', enabled: true },
   { id: 'login-logs', label: '登录日志', icon: 'history', permission: 'page:loginlogs', param: '', enabled: true },
@@ -75,7 +75,7 @@ export const PERMISSION_GROUPS = [
       { key: 'page:notifications', label: '通知中心' },
       { key: 'page:permissions', label: '权限矩阵' },
       { key: 'page:announcements', label: '公告管理' },
-      { key: 'page:news', label: '实时动态' },
+      { key: 'page:news', label: '行业前沿与动态' },
       { key: 'page:email', label: '邮件通知' },
       { key: 'page:groups', label: '小组管理' },
       { key: 'page:loginlogs', label: '登录日志' },
@@ -998,6 +998,8 @@ function initSchema(db) {
   };
   ensureColumn('news', 'category', "TEXT NOT NULL DEFAULT '行业热点'");
   ensureColumn('news', 'tags', "TEXT NOT NULL DEFAULT '[]'");
+  ensureColumn('news', 'authors', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('news', 'venue', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('news', 'pinned', 'INTEGER NOT NULL DEFAULT 0');
   ensureColumn('news', 'show_on_home', 'INTEGER NOT NULL DEFAULT 1');
 }
@@ -1075,6 +1077,11 @@ function initDefaults(db) {
   });
   ensureKv('reminder_auto_rules', DEFAULT_REMINDER_AUTO_RULES);
   ensureKv('level_demo_global', { mode: 'default', version: '1', custom: null, fallback: null });
+  ensureKv('industry_news_config', {
+    autoPlay: true,
+    intervalSec: 6,
+    feeds: DEFAULT_INDUSTRY_FEEDS.map((f) => ({ ...f })),
+  });
   ensureKv('checkin_secret', crypto.randomBytes(32).toString('hex'));
   ensureKv('crypto_secret', crypto.randomBytes(32).toString('hex'));
 
@@ -1113,81 +1120,27 @@ function initDefaults(db) {
   }
 }
 
-export const DEFAULT_INSIGHTS_FEEDS = [
-  { id: 'feed-arxiv-ro', name: 'arXiv 机器人前沿 (cs.RO)', url: 'https://rss.arxiv.org/rss/cs.RO', category: '学术论文', enabled: false },
-  { id: 'feed-arxiv-cv', name: 'arXiv 视觉感知 (cs.CV)', url: 'https://rss.arxiv.org/rss/cs.CV', category: '学术论文', enabled: false },
+export const DEFAULT_INDUSTRY_FEEDS = [
+  { id: 'feed-qbitai', name: '量子位', url: 'https://www.qbitai.com/feed', category: '行业热点', enabled: false },
+  { id: 'feed-ithome', name: 'IT之家科技快讯', url: 'https://www.ithome.com/rss/', category: '行业热点', enabled: false },
   { id: 'feed-ieee-robotics', name: 'IEEE Spectrum Robotics', url: 'https://spectrum.ieee.org/feeds/topic/robotics.rss', category: '行业热点', enabled: false },
-  { id: 'feed-hf-blog', name: 'Hugging Face 技术博客', url: 'https://huggingface.co/blog/feed.xml', category: '开源生态', enabled: false },
-  { id: 'feed-ros', name: 'ROS 社区动态', url: 'https://discourse.ros.org/latest.rss', category: '开源生态', enabled: false },
-  { id: 'feed-jiqizhixin', name: '机器之心行业资讯', url: 'https://www.jiqizhixin.com/rss', category: '行业热点', enabled: false },
+  { id: 'feed-tc-robotics', name: 'TechCrunch Robotics', url: 'https://techcrunch.com/category/robotics/feed/', category: '行业热点', enabled: false },
+  { id: 'feed-arxiv-ro', name: 'arXiv 机器人前沿 (cs.RO)', url: 'https://export.arxiv.org/api/query?search_query=cat:cs.RO&sortBy=submittedDate&sortOrder=descending&max_results=10', category: '学术前沿', enabled: false },
+  { id: 'feed-arxiv-cv', name: 'arXiv 计算机视觉 (cs.CV)', url: 'https://export.arxiv.org/api/query?search_query=cat:cs.CV&sortBy=submittedDate&sortOrder=descending&max_results=10', category: '学术前沿', enabled: false },
+  { id: 'feed-hf-blog', name: 'Hugging Face 技术博客', url: 'https://huggingface.co/blog/feed.xml', category: '开源与技术', enabled: false },
+  { id: 'feed-sspai', name: '少数派', url: 'https://sspai.com/feed', category: '开源与技术', enabled: false },
 ];
 
-export const DEFAULT_ACHIEVEMENTS = [
-  {
-    id: 'ach-iot-award',
-    kind: 'award',
-    title: '第十届湖南省大学生物联网应用创新设计竞赛 · 技能赛双项省级一等奖',
-    venue: '湖南省大学生物联网应用创新设计竞赛',
-    authors: '具身智能实验室物联网竞赛队',
-    date: '2026-09',
-    summary: '实验室两支参赛队伍围绕多传感器采集、低功耗通信与边缘侧实时联动完成全链路工程落地，在现场答辩与实测环节斩获两项省级一等奖。',
-    url: '',
-    tags: ['物联网', '边缘计算', '省级一等奖'],
-    featured: true,
-    visible: true,
-  },
-  {
-    id: 'ach-uav-slam',
-    kind: 'opensource',
-    title: '四旋翼无人机视觉惯性导航与自主避障实验基线',
-    venue: '智能导航大赛 · 实验室开源技术沉淀',
-    authors: '无人机自主导航方向',
-    date: '2026-08',
-    summary: '整合飞控 PID 调参、SLAM 建图定位、局部轨迹规划与视觉目标识别链路，支持从仿真环境联调到真实室内定点巡航与穿障任务复现。',
-    url: '',
-    tags: ['无人机', 'SLAM', '自主导航'],
-    featured: true,
-    visible: true,
-  },
-  {
-    id: 'ach-vla-edge',
-    kind: 'paper',
-    title: '具身操作中的多模态感知与轻量化边缘推理综述笔记',
-    venue: '实验室学术研读 · 具身智能与边缘计算专题',
-    authors: '智能感知与边缘智能方向',
-    date: '2026-07',
-    summary: '系统梳理视觉语言动作模型（VLA）与轻量化视觉检测网络在嵌入式计算板卡上的部署策略，重点对比端侧时延、模型量化精度与机械臂闭环控制频率。',
-    url: '',
-    tags: ['具身智能', 'VLA', '边缘推理'],
-    featured: true,
-    visible: true,
-  },
-  {
-    id: 'ach-edc-guide',
-    kind: 'hotspot',
-    title: '电子设计竞赛与机器人系统工程化备赛清单',
-    venue: '行业赛事与工程风向',
-    authors: '嵌入式与硬件设计方向',
-    date: '2026-06',
-    summary: '针对 STM32 / TI MCU 实时控制、电源完整性、高频信号采样与机电联调痛点，沉淀标准化原理图核查、焊接测试与赛场应急排错指南。',
-    url: '',
-    tags: ['电赛', '嵌入式', '硬件工程'],
-    featured: false,
-    visible: true,
-  },
-];
-
-export const DEFAULT_INSIGHTS_CONFIG = {
+export const DEFAULT_INDUSTRY_NEWS_CONFIG = {
   autoPlay: true,
   intervalSec: 6,
-  maxNews: 12,
-  feeds: DEFAULT_INSIGHTS_FEEDS,
+  feeds: DEFAULT_INDUSTRY_FEEDS,
 };
 
 export const DEFAULT_SHARE_CONFIG = {
   title: '具身智能实验室 · 湖南科技学院',
-  description: '湖南科技学院具身智能实验室官方主页：深耕物联网、电子设计与无人机智能导航三大赛道，汇聚实验室学术成果与具身智能行业实时热点。',
-  keywords: '具身智能实验室,湖南科技学院,具身智能,机器人,行业实时热点,学术成果,电子设计竞赛,物联网竞赛,无人机导航',
+  description: '湖南科技学院具身智能实验室官方主页——以赛促学、软硬结合，深耕物联网、电子设计与无人机智能导航三大赛道。',
+  keywords: '具身智能实验室,湖南科技学院,电子设计竞赛,物联网竞赛,智能导航大赛,无人机,嵌入式',
   ogImage: '/assets/img/hero.webp',
   siteName: '具身智能实验室',
 };
@@ -1269,22 +1222,6 @@ function normalizeHomepageInit(raw) {
     uploaded: Boolean(d.url),
     visible: d.visible !== false,
   }));
-  const achievements = Array.isArray(raw.achievements) && raw.achievements.length
-    ? raw.achievements
-    : DEFAULT_ACHIEVEMENTS.map((a) => ({ ...a, tags: [...a.tags] }));
-  const insightsConfig = raw.insightsConfig
-    ? {
-        autoPlay: raw.insightsConfig.autoPlay !== false,
-        intervalSec: Number(raw.insightsConfig.intervalSec || 6),
-        maxNews: Number(raw.insightsConfig.maxNews || 12),
-        feeds: Array.isArray(raw.insightsConfig.feeds)
-          ? raw.insightsConfig.feeds
-          : DEFAULT_INSIGHTS_FEEDS.map((f) => ({ ...f })),
-      }
-    : {
-        ...DEFAULT_INSIGHTS_CONFIG,
-        feeds: DEFAULT_INSIGHTS_FEEDS.map((f) => ({ ...f })),
-      };
   const share = {
     ...DEFAULT_SHARE_CONFIG,
     ...(raw.share || {}),
@@ -1295,8 +1232,6 @@ function normalizeHomepageInit(raw) {
     works,
     members,
     docs,
-    achievements,
-    insightsConfig,
     share,
   };
 }

@@ -28,10 +28,10 @@ function pushAlive() {
   return _pushAlive;
 }
 
-/* 推送基址：生产下发空串 = 同源（nginx 反代 /events）；本地是 http://127.0.0.1:8002 */
+/* 推送基址：生产下发空串 = 同源（支持 BASE_PATH 子路径反代 /lab/events）；本地是 http://127.0.0.1:8002 */
 function pushBase() {
   const u = db && db.push && db.push.url;
-  return u ? String(u).replace(/\/+$/, '') : location.origin;
+  return u ? String(u).replace(/\/+$/, '') : location.origin + (window.__APP_BASE__ || '');
 }
 
 function pushStop() {

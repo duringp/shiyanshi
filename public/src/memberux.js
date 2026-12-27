@@ -4,7 +4,7 @@ const MEMBERUX={loan:null,advanced:false,refreshing:false,restore:null};
 function memberReset(nextSession=null){MEMBERUX.loan=null;MEMBERUX.advanced=false;MEMBERUX.refreshing=false;MEMBERUX.restore=null;MEMBERUX.pendingRender=false;try{for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key?.startsWith('lab.member.loan:')&&key!=='lab.member.loan:'+nextSession)sessionStorage.removeItem(key);}}catch(e){}}
 function memberMode(){return !!me()&&PLAIN_ROLES.includes(me().role)&&!can('action:member.update')&&!can('page:recruit.admin');}
 function memberCanView(id){const n=NAV.find(n=>n.id===id);return !!n&&(!n.permission||can(n.permission));}
-function memberLabel(id,fallback='',useMember=memberMode()){return useMember?({dashboard:'我的首页',tasks:'我的任务',leaves:'我的请假',loans:'借用设备',competitions:'比赛活动',levels:'关卡挑战',checkins:'签到与签退',logs:'我的记录',leaderboard:'成长积分',agent:'实验助手',profile:'我的资料',news:'实验室动态'}[id]||fallback):fallback;}
+function memberLabel(id,fallback='',useMember=memberMode()){return useMember?({dashboard:'我的首页',tasks:'我的任务',leaves:'我的请假',loans:'借用设备',competitions:'比赛活动',levels:'关卡挑战',checkins:'签到与签退',logs:'我的记录',leaderboard:'成长积分',agent:'实验助手',profile:'我的资料',news:'行业前沿'}[id]||fallback):fallback;}
 function memberLink(id,label,ico='arrow',cls=''){return memberCanView(id)?btn(`${icon(ico)} ${esc(label)}`,'nav',cls,`data-view="${esc(id)}"`):'';}
 function memberAction(label,action,id='',ico='arrow',cls=''){return btn(`${icon(ico)} <span>${esc(label)}</span>`,'memberux-'+action,cls,`data-id="${esc(id)}"`);}
 function memberDate(value=serverNow()){return new Date(value).toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});}

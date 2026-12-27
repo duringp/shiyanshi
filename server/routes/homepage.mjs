@@ -1,34 +1,10 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { parseJsonSafe, recordAudit, requirePerm, requireUser } from '../auth.mjs';
-import { NEWS_RSS_URLS, PUBLIC_DIR } from '../config.mjs';
-import {
-  DEFAULT_ACHIEVEMENTS,
-  DEFAULT_INSIGHTS_CONFIG,
-  DEFAULT_INSIGHTS_FEEDS,
-  DEFAULT_SHARE_CONFIG,
-  getDb,
-  getKv,
-  nowIso,
-  setKv,
-  uid,
-} from '../db.mjs';
+import { recordAudit, requirePerm, requireUser } from '../auth.mjs';
+import { PUBLIC_DIR } from '../config.mjs';
+import { DEFAULT_SHARE_CONFIG, getKv, setKv, uid } from '../db.mjs';
 import { HttpError, ok, readBody, readJsonBody, saveMediaFile } from '../http.mjs';
-import {
-  generateIndustryBriefingWithLlm,
-  getProviderPublic,
-  summarizeInsightWithLlm,
-} from '../llm.mjs';
-import { refreshRssNewsIfConfigured } from './misc.mjs';
 import { buildPublicRecruitStatus } from './recruit.mjs';
-
-const ACHIEVEMENT_KINDS = [
-  { key: 'paper', label: '学术论文' },
-  { key: 'patent', label: '发明专利' },
-  { key: 'opensource', label: '开源项目' },
-  { key: 'award', label: '竞赛荣誉' },
-  { key: 'hotspot', label: '行业深度' },
-];
 
 const MEMBER_COLORS = [
   { key: 'blue', label: '蔚蓝渐变', css: 'linear-gradient(135deg,#4D7DFF,#3DE0FF)' },
@@ -57,8 +33,6 @@ const TEXT_LABELS = {
   'works.subtitle': '作品集副标题',
   'research.title': '技术方向标题',
   'research.subtitle': '技术方向副标题',
-  'insights.title': '学术成果与行业前沿标题',
-  'insights.subtitle': '学术成果与行业前沿副标题',
   'news.title': '最新动态标题',
   'news.subtitle': '最新动态副标题',
   'team.title': '团队板块标题',
@@ -94,84 +68,10 @@ function colorCss(key) {
   return MEMBER_COLORS.find((c) => c.key === key)?.css || MEMBER_COLORS[0].css;
 }
 
-function ensureHomepageExtras(hp) {
-  if (!Array.isArray(hp.achievements)) {
-    hp.achievements = DEFAULT_ACHIEVEMENTS.map((a) => ({ ...a, tags: [...a.tags] }));
-  }
-  const rawCfg = hp.insightsConfig || {};
-  hp.insightsConfig = {
-    autoPlay: rawCfg.autoPlay !== false,
-    intervalSec: Math.max(3, Math.min(30, Number(rawCfg.intervalSec || DEFAULT_INSIGHTS_CONFIG.intervalSec))),
-    maxNews: Math.max(3, Math.min(30, Number(rawCfg.maxNews || DEFAULT_INSIGHTS_CONFIG.maxNews))),
-    feeds: Array.isArray(rawCfg.feeds)
-      ? rawCfg.feeds.map((f, idx) => ({
-          id: String(f.id || `feed-${idx + 1}`),
-          name: String(f.name || '').trim().slice(0, 40),
-          url: String(f.url || '').trim().slice(0, 300),
-          category: String(f.category || '行业热点').trim().slice(0, 24),
-          enabled: Boolean(f.enabled),
-        }))
-      : DEFAULT_INSIGHTS_FEEDS.map((f) => ({ ...f })),
-  };
-  hp.share = {
-    ...DEFAULT_SHARE_CONFIG,
-    ...(hp.share || {}),
-  };
-  return hp;
-}
-
 function getHomepageData() {
-  return ensureHomepageExtras(getKv('homepage_data', { text: {}, images: {}, works: [], members: [], docs: [] }));
-}
-
-function buildPublicInsights(hp) {
-  const db = getDb();
-  const cfg = hp.insightsConfig || DEFAULT_INSIGHTS_CONFIG;
-  const maxNews = Math.max(3, Math.min(30, Number(cfg.maxNews || 12)));
-  const newsRows = db
-    .prepare(
-      'SELECT id, title, source, url, summary, fetch_source, category, tags, pinned, published_at FROM news WHERE show_on_home = 1 ORDER BY pinned DESC, published_at DESC, created DESC LIMIT ?',
-    )
-    .all(maxNews);
-  const news = newsRows.map((n) => ({
-    id: n.id,
-    title: n.title,
-    source: n.source || (n.fetch_source === 'rss' ? '行业源' : '实验室资讯'),
-    url: n.url || '',
-    summary: n.summary || '',
-    category: n.category || '行业热点',
-    tags: parseJsonSafe(n.tags, []),
-    pinned: Boolean(n.pinned),
-    fetchSource: n.fetch_source || 'manual',
-    publishedAt: n.published_at,
-  }));
-  const achievements = (hp.achievements || [])
-    .filter((a) => a && a.visible !== false && a.title)
-    .map((a) => ({
-      id: a.id,
-      kind: ACHIEVEMENT_KINDS.some((k) => k.key === a.kind) ? a.kind : 'paper',
-      title: a.title || '',
-      venue: a.venue || '',
-      authors: a.authors || '',
-      date: a.date || '',
-      summary: a.summary || '',
-      url: a.url || '',
-      tags: Array.isArray(a.tags) ? a.tags.slice(0, 5) : [],
-      featured: Boolean(a.featured),
-    }));
-  const lastSync = getKv('news_last_sync', null);
-  const activeFeedCount = (cfg.feeds || []).filter((f) => f.enabled).length + NEWS_RSS_URLS.length;
-  return {
-    achievements,
-    news,
-    config: {
-      autoPlay: cfg.autoPlay !== false,
-      intervalSec: Math.max(3, Math.min(30, Number(cfg.intervalSec || 6))),
-      maxNews,
-      lastSync: lastSync?.syncedAt || '',
-      activeFeedCount,
-    },
-  };
+  const hp = getKv('homepage_data', { text: {}, images: {}, works: [], members: [], docs: [] });
+  hp.share = { ...DEFAULT_SHARE_CONFIG, ...(hp.share || {}) };
+  return hp;
 }
 
 export function publicHomepage() {
@@ -235,7 +135,6 @@ function buildPublicShape(hp) {
       students: visibleMembers.filter((m) => m.group !== 'teacher').map(mapPerson),
     },
     docs,
-    insights: buildPublicInsights(hp),
     share: { ...DEFAULT_SHARE_CONFIG, ...(hp.share || {}) },
     recruit: buildPublicRecruitStatus(),
   };
@@ -312,26 +211,6 @@ function buildAdminShape(hp) {
       uploaded: Boolean(d.url),
       visible: d.visible !== false,
     })),
-    achievementKinds: ACHIEVEMENT_KINDS,
-    achievements: (hp.achievements || []).map((a) => ({
-      id: a.id,
-      kind: ACHIEVEMENT_KINDS.some((k) => k.key === a.kind) ? a.kind : 'paper',
-      title: a.title || '',
-      venue: a.venue || '',
-      authors: a.authors || '',
-      date: a.date || '',
-      summary: a.summary || '',
-      url: a.url || '',
-      tags: Array.isArray(a.tags) ? a.tags : [],
-      featured: Boolean(a.featured),
-      visible: a.visible !== false,
-    })),
-    insightsConfig: {
-      ...(hp.insightsConfig || DEFAULT_INSIGHTS_CONFIG),
-      lastSync: getKv('news_last_sync', null),
-      envFeedCount: NEWS_RSS_URLS.length,
-    },
-    llmStatus: getProviderPublic(),
     share: { ...DEFAULT_SHARE_CONFIG, ...(hp.share || {}) },
   };
 }
@@ -348,14 +227,9 @@ async function persistHomepage(hp) {
 }
 
 export async function handleHomepageRoutes(req, res, url, routePath) {
-  // Public endpoints for official landing page
+  // Public endpoint for official landing page
   if (routePath === '/homepage/public' && req.method === 'GET') {
     return ok(res, publicHomepage());
-  }
-
-  if (routePath === '/homepage/insights' && req.method === 'GET') {
-    const hp = getHomepageData();
-    return ok(res, { ...buildPublicInsights(hp), updatedAt: nowIso() }, 200, { 'Cache-Control': 'no-store' });
   }
 
   if (!routePath.startsWith('/homepage')) return false;
@@ -592,121 +466,23 @@ export async function handleHomepageRoutes(req, res, url, routePath) {
     return ok(res, { name: saved.name, ext: saved.ext, url: saved.url });
   }
 
-  if (routePath === '/homepage/achievements' && req.method === 'POST') {
+  if (routePath === '/homepage/share' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const list = Array.isArray(body.achievements) ? body.achievements : [];
-    hp.achievements = list.slice(0, 60).map((a) => {
-      const link = String(a.url || '').trim();
-      if (link && !/^https?:\/\//i.test(link) && !link.startsWith('/')) {
-        throw new HttpError(400, '成果链接须以 http://、https:// 或 / 开头');
-      }
-      const rawTags = Array.isArray(a.tags) ? a.tags : String(a.tags || '').split(/[,，、]+/);
-      return {
-        id: String(a.id || uid('ach')),
-        kind: ACHIEVEMENT_KINDS.some((k) => k.key === a.kind) ? a.kind : 'paper',
-        title: String(a.title || '').trim().slice(0, 120),
-        venue: String(a.venue || '').trim().slice(0, 80),
-        authors: String(a.authors || '').trim().slice(0, 80),
-        date: String(a.date || '').trim().slice(0, 20),
-        summary: String(a.summary || '').trim().slice(0, 1200),
-        url: link.slice(0, 500),
-        tags: [...new Set(rawTags.map((s) => String(s || '').trim().slice(0, 20)).filter(Boolean))].slice(0, 5),
-        featured: Boolean(a.featured),
-        visible: a.visible !== false,
-      };
-    });
+    const s = body.share || body || {};
+    const ogImage = String(s.ogImage || '').trim();
+    if (ogImage && !/^https?:\/\//i.test(ogImage) && !ogImage.startsWith('/')) {
+      throw new HttpError(400, '分享封面图须为站内路径（以 / 开头）或 http(s) 链接');
+    }
+    hp.share = {
+      title: String(s.title || DEFAULT_SHARE_CONFIG.title).trim().slice(0, 100),
+      description: String(s.description || DEFAULT_SHARE_CONFIG.description).trim().slice(0, 300),
+      keywords: String(s.keywords || DEFAULT_SHARE_CONFIG.keywords).trim().slice(0, 300),
+      ogImage: ogImage || DEFAULT_SHARE_CONFIG.ogImage,
+      siteName: String(s.siteName || DEFAULT_SHARE_CONFIG.siteName).trim().slice(0, 60),
+    };
     await persistHomepage(hp);
-    recordAudit(user.name, `保存官网学术与热点专栏（共 ${hp.achievements.length} 条）`, user.id);
-    return ok(res, { achievements: hp.achievements });
-  }
-
-  if (routePath === '/homepage/insights-config' && req.method === 'POST') {
-    const body = await readJsonBody(req);
-    if (body.insightsConfig && typeof body.insightsConfig === 'object') {
-      const c = body.insightsConfig;
-      const feeds = Array.isArray(c.feeds)
-        ? c.feeds
-            .slice(0, 30)
-            .map((f, idx) => {
-              const feedUrl = String(f.url || '').trim();
-              if (feedUrl && !/^https?:\/\//i.test(feedUrl)) {
-                throw new HttpError(400, `订阅源链接须以 http:// 或 https:// 开头：${feedUrl}`);
-              }
-              return {
-                id: String(f.id || uid(`feed${idx}`)),
-                name: String(f.name || '').trim().slice(0, 40) || '自定义订阅源',
-                url: feedUrl.slice(0, 300),
-                category: String(f.category || '行业热点').trim().slice(0, 24) || '行业热点',
-                enabled: Boolean(f.enabled && feedUrl),
-              };
-            })
-            .filter((f) => f.url)
-        : hp.insightsConfig.feeds;
-      hp.insightsConfig = {
-        autoPlay: c.autoPlay !== false,
-        intervalSec: Math.max(3, Math.min(30, Math.round(Number(c.intervalSec || 6)))),
-        maxNews: Math.max(3, Math.min(30, Math.round(Number(c.maxNews || 12)))),
-        feeds,
-      };
-    }
-    if (body.share && typeof body.share === 'object') {
-      const s = body.share;
-      const ogImage = String(s.ogImage || '').trim();
-      if (ogImage && !/^https?:\/\//i.test(ogImage) && !ogImage.startsWith('/')) {
-        throw new HttpError(400, '分享封面图须为站内路径（以 / 开头）或 http(s) 链接');
-      }
-      hp.share = {
-        title: String(s.title || DEFAULT_SHARE_CONFIG.title).trim().slice(0, 100),
-        description: String(s.description || DEFAULT_SHARE_CONFIG.description).trim().slice(0, 300),
-        keywords: String(s.keywords || DEFAULT_SHARE_CONFIG.keywords).trim().slice(0, 300),
-        ogImage: ogImage || DEFAULT_SHARE_CONFIG.ogImage,
-        siteName: String(s.siteName || DEFAULT_SHARE_CONFIG.siteName).trim().slice(0, 60),
-      };
-    }
-    await persistHomepage(hp);
-    recordAudit(user.name, '更新官网行业热点播报与分享 SEO 配置', user.id);
-    return ok(res, { insightsConfig: hp.insightsConfig, share: hp.share });
-  }
-
-  if (routePath === '/homepage/insights/sync' && req.method === 'POST') {
-    const body = await readJsonBody(req);
-    if (body.enableDefaults) {
-      hp.insightsConfig.feeds = (hp.insightsConfig.feeds || []).map((f) => ({ ...f, enabled: true }));
-      await persistHomepage(hp);
-    }
-    const result = await refreshRssNewsIfConfigured();
-    recordAudit(user.name, `同步官网行业实时热点（新增 ${result.added} 条）`, user.id);
-    return ok(res, { ...result, insights: buildPublicInsights(hp) });
-  }
-
-  if (routePath === '/homepage/insights/ai-brief' && req.method === 'POST') {
-    const body = await readJsonBody(req);
-    const insights = buildPublicInsights(hp);
-    const sourceItems = [
-      ...insights.news.map((n) => ({ title: n.title, source: n.source, summary: n.summary })),
-      ...insights.achievements.map((a) => ({ title: a.title, source: a.venue || '实验室成果', summary: a.summary })),
-    ];
-    const brief = await generateIndustryBriefingWithLlm(sourceItems);
-    let publishedId = '';
-    if (body.publish) {
-      const db = getDb();
-      const id = uid('NEWS');
-      const now = nowIso();
-      const title = String(body.title || brief.title || '行业速读快报').trim().slice(0, 120);
-      const summary = String(body.summary || brief.summary || '').trim().slice(0, 2000);
-      db.prepare(
-        "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, '', ?, 'llm', 'AI 快报', ?, 1, 1, ?, ?)",
-      ).run(id, title, brief.mode === 'llm' ? `DeepSeek · ${brief.model}` : '实验室速读快报', summary, JSON.stringify(brief.tags || ['AI 快报', '具身智能']), now, now);
-      publishedId = id;
-      recordAudit(user.name, `发布官网行业速读快报「${title}」`, user.id);
-    }
-    return ok(res, { ...brief, publishedId });
-  }
-
-  if (routePath === '/homepage/insights/ai-summarize' && req.method === 'POST') {
-    const body = await readJsonBody(req);
-    const result = await summarizeInsightWithLlm(body);
-    return ok(res, result);
+    recordAudit(user.name, '更新官网分享卡片与 SEO 配置', user.id);
+    return ok(res, { share: hp.share });
   }
 
   return false;

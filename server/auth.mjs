@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL_MS, TRUST_PROXY } from './config.mjs';
+import { BASE_PATH, COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL_MS, TRUST_PROXY } from './config.mjs';
 import { ALL_PERMISSIONS, getDb, getKv, nowIso, setKv, uid } from './db.mjs';
 import { HttpError } from './http.mjs';
 
@@ -118,7 +118,7 @@ export function parseCookies(req) {
 export function buildSessionCookie(token, maxAgeSec) {
   const parts = [
     `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
-    'Path=/',
+    `Path=${BASE_PATH || '/'}`,
     'HttpOnly',
     'SameSite=Lax',
     `Max-Age=${maxAgeSec}`,

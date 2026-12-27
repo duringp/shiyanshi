@@ -389,7 +389,7 @@ function tokensPanel() {
 function tokenNew() {
   modal(
     '创建 API 令牌',
-    `<div class="form-grid">${field('令牌名称 *', 'name', '', 40, 'placeholder="例如：Trae 外部调用"')}<div class="field full"><label>授权范围（只读，可多选）</label><div class="asset-picker">${['read:assets', 'read:loans', 'read:tasks'].map((s) => `<label class="asset-option"><input type="checkbox" name="scope" value="${s}" checked><span class="mono">${s}</span></label>`).join('')}</div></div></div><p class="privacy-note">默认 90 天过期，可在列表吊销。</p>`,
+    `<div class="form-grid">${field('令牌名称 *', 'name', '', 40, 'placeholder="例如：行业资讯自动抓取脚本"')}<div class="field full"><label>授权范围（可多选，勾选 write:news 可用于爬虫自动化推送真实新闻）</label><div class="asset-picker">${['read:assets', 'read:loans', 'read:tasks', 'read:news', 'write:news'].map((s) => `<label class="asset-option"><input type="checkbox" name="scope" value="${s}" ${s.startsWith('read:') ? 'checked' : ''}><span class="mono">${s}</span></label>`).join('')}</div></div></div><p class="privacy-note">默认 90 天过期，可在列表吊销。</p>`,
     '创建',
     async (f) => {
       const scopes = f.getAll('scope');

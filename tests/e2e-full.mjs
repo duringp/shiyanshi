@@ -580,8 +580,17 @@ try {
         await API.request(`/reminders/${claimed.items[0].id}/confirm`, { method: 'POST', body: '{}' });
       }
 
-      // News + Global Search
-      await API.request('/news/create', { method: 'POST', body: JSON.stringify({ title: '机器人竞赛获奖捷报', source: '官微', summary: '斩获省一等奖' }) });
+      // News (must carry real external URL) + Global Search
+      await API.request('/news/create', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: '机器人竞赛获奖捷报',
+          source: '官微',
+          url: 'https://example.org/robotics-award-2026',
+          authors: '编辑部',
+          summary: '斩获省一等奖',
+        }),
+      });
       const srch = await API.request('/search?q=' + encodeURIComponent('实验室安全') + '&type=all&page=1');
 
       // Agent chat + confirm create task
@@ -663,121 +672,166 @@ try {
     assert.equal(extraOk, true);
   });
 
-  // ── 11b. Academic & Live Industry Hotspots Hub + RSS Sync + Share/SEO ──
-  await check('官网学术成果与行业实时热点专区、RSS 同步、速读弹窗与分享 SEO', async () => {
-    // Spin up a local mock RSS server so CI tests never depend on external internet
+  // ── 11b. Member Industry News Hub inside Management System + RSS + Crawler OpenAPI + DeepSeek + Share SEO ──
+  await check('管理端「行业前沿」真实外链校验、RSS 抓取、爬虫 OpenAPI 批量推送、DeepSeek 接口与官网干净分享 SEO', async () => {
     const rssServer = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
       res.end(`<?xml version="1.0" encoding="UTF-8"?>
-        <rss version="2.0"><channel><title>Embodied AI Test Feed</title>
+        <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>Embodied AI Industry Feed</title>
           <item>
-            <title>具身智能 VLA 模型端侧部署新进展 &amp; 开源基准发布</title>
-            <link>https://example.org/embodied-vla-2026</link>
-            <description><![CDATA[新一代视觉语言动作模型将端侧推理延迟降低至 18ms，开源仿真与真机测评工具链已上线。]]></description>
-            <category>具身智能</category>
+            <title>人形机器人灵巧手与 VLA 模型端侧推理新进展</title>
+            <link>https://example.org/embodied-vla-2026?utm_source=rss</link>
+            <dc:creator>张明</dc:creator>
+            <description><![CDATA[行业多家团队发布新一代视觉语言动作模型与高灵敏度触觉灵巧手，端侧推理压低至 18ms。]]></description>
+            <category>人形机器人</category>
             <category>VLA</category>
             <pubDate>${new Date().toUTCString()}</pubDate>
+          </item>
+          <item>
+            <title>无链接的无效条目应被自动丢弃</title>
+            <description>没有原文跳转链接</description>
           </item>
         </channel></rss>`);
     });
     await new Promise((resolve) => rssServer.listen(0, '127.0.0.1', resolve));
     const rssPort = rssServer.address().port;
     try {
+      // 1. Admin configures industry RSS feed, syncs, tests Bearer write:news crawler ingestion + dedup + url requirement
       const adminRes = await page.evaluate(async (feedUrl) => {
-        const achRes = await API.request('/homepage/achievements', {
+        await API.request('/news/config', {
           method: 'POST',
           body: JSON.stringify({
-            achievements: [
+            autoPlay: true,
+            intervalSec: 5,
+            feeds: [{ id: 'feed-e2e', name: '量子位测试源', url: feedUrl, category: '行业热点', enabled: true }],
+          }),
+        });
+        const syncRes = await API.request('/news/sync', { method: 'POST', body: '{}' });
+
+        // Create Bearer token with write:news & read:news and test automated crawler ingestion
+        const tok = await API.request('/tokens/create', {
+          method: 'POST',
+          body: JSON.stringify({ name: '行业爬虫脚本', scopes: ['read:news', 'write:news'] }),
+        });
+        const ingestResp = await fetch('/api/openapi/news/ingest', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${tok.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: [
               {
-                id: 'ach-e2e-paper',
-                kind: 'paper',
-                title: '轻量级双目 SLAM 与四旋翼自主避障实测论文',
-                venue: 'ICRA Workshop 2026',
-                authors: '具身智能实验室团队',
-                date: '2026-10',
-                summary: '提出低功耗嵌入式视觉惯性里程计算法，在板载计算平台上实现 60Hz 闭环避障控制。',
-                url: 'https://example.org/paper-slam',
+                title: 'arXiv 双目视觉避障开源新框架发布',
+                url: 'https://arxiv.org/abs/2609.01234?utm_medium=bot',
+                source: 'arXiv cs.RO',
+                authors: 'Li Wei、Chen Hao',
+                category: '学术前沿',
                 tags: ['SLAM', '无人机'],
-                featured: true,
-                visible: true,
+                summary: '提出轻量化板载双目视觉惯性里程计框架，完整代码已在 GitHub 开源。',
+              },
+              {
+                title: '缺少链接的假新闻应被拒收',
+                url: '',
+                source: '伪造源',
+              },
+              {
+                title: 'arXiv 双目视觉避障开源新框架发布',
+                url: 'https://arxiv.org/abs/2609.01234',
+                source: 'arXiv cs.RO',
               },
             ],
           }),
         });
-        await API.request('/homepage/insights-config', {
+        const ingestJson = await ingestResp.json();
+        const readResp = await fetch('/api/openapi/news?limit=10', {
+          headers: { Authorization: `Bearer ${tok.token}` },
+        });
+        const readJson = await readResp.json();
+
+        await API.request('/homepage/share', {
           method: 'POST',
           body: JSON.stringify({
-            insightsConfig: {
-              autoPlay: true,
-              intervalSec: 5,
-              maxNews: 12,
-              feeds: [{ id: 'feed-e2e', name: '具身前沿测试源', url: feedUrl, category: '行业热点', enabled: true }],
-            },
             share: {
-              title: '具身智能实验室 · 学术与热点专线',
-              description: '实时掌握具身智能行业前沿动态与实验室最新科研成果。',
-              keywords: '具身智能,行业热点,科研成果',
+              title: '具身智能实验室 · 湖南科技学院官方主页',
+              description: '深耕物联网、电子设计与无人机智能导航三大赛道。',
+              keywords: '具身智能实验室,机器人,无人机',
               ogImage: '/assets/img/hero.webp',
               siteName: '具身智能实验室',
             },
           }),
         });
-        const syncRes = await API.request('/homepage/insights/sync', { method: 'POST', body: '{}' });
-        return { achCount: achRes.achievements.length, syncAdded: syncRes.added, feedCount: syncRes.feedCount };
+        const meta = await API.request('/news/meta');
+        const rssItem = readJson.data.find((x) => x.title.includes('灵巧手'));
+        const crawlerItem = readJson.data.find((x) => x.title.includes('双目视觉避障'));
+        return {
+          syncAdded: syncRes.added,
+          feedCount: syncRes.feedCount,
+          inserted: ingestJson.data.inserted,
+          skipped: ingestJson.data.skipped,
+          rejected: ingestJson.data.rejected.length,
+          rssAuthor: rssItem?.authors || '',
+          rssUrlClean: rssItem?.url === 'https://example.org/embodied-vla-2026',
+          crawlerAuthor: crawlerItem?.authors || '',
+          crawlerSource: crawlerItem?.fetchSource || '',
+          allHaveUrl: readJson.data.every((x) => /^https?:\/\//.test(x.url)),
+          hasMeta: Boolean(meta.llmStatus),
+        };
       }, `http://127.0.0.1:${rssPort}/feed.xml`);
-      assert.equal(adminRes.achCount, 1);
-      assert.equal(adminRes.feedCount, 1);
-      assert.equal(adminRes.syncAdded, 1);
+      assert.deepEqual(adminRes, {
+        syncAdded: 1,
+        feedCount: 1,
+        inserted: 1,
+        skipped: 1,
+        rejected: 1,
+        rssAuthor: '张明',
+        rssUrlClean: true,
+        crawlerAuthor: 'Li Wei、Chen Hao',
+        crawlerSource: 'crawler',
+        allHaveUrl: true,
+        hasMeta: true,
+      });
 
-      // Verify SEO/Share HTML headers, sitemap, robots, RSS
-      const [homeHtml, robotsTxt, sitemapXml, rssXml, insApi] = await Promise.all([
+      // 2. Verify official homepage stays clean (no #insights section), with valid SEO/share tags
+      const [homeHtml, robotsTxt, sitemapXml] = await Promise.all([
         fetch(BASE_URL).then((r) => r.text()),
         fetch(`${BASE_URL}/robots.txt`).then((r) => r.text()),
         fetch(`${BASE_URL}/sitemap.xml`).then((r) => r.text()),
-        fetch(`${BASE_URL}/rss.xml`).then((r) => r.text()),
-        fetch(`${BASE_URL}/api/homepage/insights`).then((r) => r.json()),
       ]);
-      assert.match(homeHtml, /<title>具身智能实验室 · 学术与热点专线<\/title>/);
+      assert.equal(homeHtml.includes('id="insights"'), false);
+      assert.match(homeHtml, /<title>具身智能实验室 · 湖南科技学院官方主页<\/title>/);
       assert.match(homeHtml, /property="og:site_name" content="具身智能实验室"/);
       assert.match(homeHtml, /name="twitter:card" content="summary_large_image"/);
-      assert.match(homeHtml, /application\/ld\+json/);
       assert.match(robotsTxt, /Sitemap: .*\/sitemap\.xml/);
-      assert.match(sitemapXml, /<urlset[\s\S]*\/rss\.xml/);
-      assert.match(rssXml, /具身智能 VLA 模型端侧部署新进展/);
-      assert.ok(insApi.data.news.some((n) => n.title.includes('VLA 模型端侧部署新进展')));
+      assert.match(sitemapXml, /<urlset[\s\S]*<loc>/);
 
-      // Verify interactive broadcast player, filter, search, reader modal & deep link
-      const vCtx = await createTrackedContext();
-      const vp = await vCtx.newPage();
-      await vp.goto(BASE_URL, { waitUntil: 'networkidle' });
-      await vp.locator('#insights').scrollIntoViewIfNeeded();
-      await vp.waitForFunction(() => document.querySelectorAll('#insGrid .ins-card').length >= 2);
-      const beforeTitle = await vp.locator('#insTickerTitle').textContent();
-      await vp.locator('#insNext').click();
-      await vp.waitForTimeout(200);
-      const afterTitle = await vp.locator('#insTickerTitle').textContent();
+      // 3. Ordinary lab member views & interacts with 「行业前沿」 inside the management system
+      await memberPage.evaluate(() => { _newsCache = null; _newsMeta = null; go('news'); });
+      await memberPage.waitForSelector('#news-ticker');
+      await memberPage.waitForFunction(() => document.querySelectorAll('.news-grid .news-card').length >= 3);
+      // Verify every card title links directly to a real external URL
+      const externalLinksOk = await memberPage.evaluate(() => {
+        const links = [...document.querySelectorAll('.news-grid .news-card h3 a')];
+        return links.length >= 3 && links.every((a) => /^https?:\/\//.test(a.href) && a.target === '_blank');
+      });
+      assert.equal(externalLinksOk, true);
+      const beforeTitle = await memberPage.locator('#news-ticker-title').textContent();
+      await memberPage.locator('[data-action="news-next"]').click();
+      await memberPage.waitForTimeout(120);
+      const afterTitle = await memberPage.locator('#news-ticker-title').textContent();
       assert.notEqual(beforeTitle, afterTitle);
-      await vp.locator('#insSearch').fill('SLAM');
-      assert.equal(await vp.locator('#insGrid .ins-card').count(), 1);
-      await vp.locator('#insGrid [data-ins-open]').first().click();
-      await vp.waitForSelector('#insightReader[open]');
-      assert.match(await vp.locator('#insReaderTitle').textContent(), /SLAM/);
-      await vp.locator('#insReaderClose').click();
-      assert.equal(await vp.locator('#insightReader[open]').count(), 0);
-      await vp.screenshot({ path: path.join(ROOT, 'test-results/home-insights.png') });
+      await memberPage.screenshot({ path: path.join(ROOT, 'test-results/member-news-hub.png') });
+      await memberPage.locator('#news-search-input').fill('灵巧手');
+      await memberPage.waitForFunction(() => document.querySelectorAll('.news-grid .news-card').length === 1);
+      await memberPage.locator('.news-grid [data-action="news-read"]').first().click();
+      await memberPage.waitForSelector('#modal[open]');
+      assert.match(await memberPage.locator('#modal-title').textContent(), /灵巧手/);
+      await memberPage.locator('#modal [data-action="modal-close"]').first().click();
 
-      // Deep link directly opens the article reader modal (same-document hashchange + fresh navigation)
-      await vp.goto(`${BASE_URL}/#insight=ach-e2e-paper`, { waitUntil: 'networkidle' });
-      await vp.waitForSelector('#insightReader[open]');
-      assert.match(await vp.locator('#insReaderTitle').textContent(), /轻量级双目 SLAM/);
-      await vCtx.close();
-
-      // Verify DeepSeek reserved API interfaces (status, fallback, mock DeepSeek /chat/completions test/save/brief/summarize/restore)
+      // 4. Verify DeepSeek strict superadmin-only config + shared quota for ALL members
       const mockLlmServer = http.createServer(async (req, res) => {
         if (req.url === '/chat/completions' && req.method === 'POST') {
           let raw = '';
           for await (const ch of req) raw += ch;
           const body = JSON.parse(raw || '{}');
+          const hasAuth = req.headers.authorization === 'Bearer sk-admin-shared-key';
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(
             JSON.stringify({
@@ -786,7 +840,7 @@ try {
                 {
                   message: {
                     role: 'assistant',
-                    content: `DeepSeek(${body.model}) 速读提炼：端侧 VLA 推理压低至 18ms，双目 SLAM 实现 60Hz 闭环避障。`,
+                    content: `DeepSeek(${body.model}|auth=${hasAuth}) 行业速读：端侧 VLA 模型推理压低至 18ms，触觉灵巧手成本持续下探。`,
                   },
                 },
               ],
@@ -800,41 +854,108 @@ try {
       await new Promise((resolve) => mockLlmServer.listen(0, '127.0.0.1', resolve));
       const llmPort = mockLlmServer.address().port;
       try {
+        // Ordinary member MUST get 403 on DeepSeek config & status endpoints and see NO config button
+        const memberDenied = await memberPage.evaluate(async () => {
+          go('agent');
+          const hasBtnInAgent = !!document.querySelector('[data-action="forum-llm-config"]');
+          go('news');
+          const hasBtnInNews = !!document.querySelector('[data-action="forum-llm-config"]');
+          const rGetProv = await fetch('/api/agent/provider', { credentials: 'include' });
+          const rPostProv = await fetch('/api/agent/provider', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', apiKey: 'sk-evil' }),
+          });
+          const rStatus = await fetch('/api/llm/status', { credentials: 'include' });
+          const newsMeta = await API.request('/news/meta');
+          return {
+            hasBtnInAgent,
+            hasBtnInNews,
+            getProvStatus: rGetProv.status,
+            postProvStatus: rPostProv.status,
+            llmStatusCode: rStatus.status,
+            canConfigureFlag: newsMeta.llmStatus.canConfigure,
+            leaksBaseUrl: 'baseUrl' in newsMeta.llmStatus,
+          };
+        });
+        assert.deepEqual(memberDenied, {
+          hasBtnInAgent: false,
+          hasBtnInNews: false,
+          getProvStatus: 403,
+          postProvStatus: 403,
+          llmStatusCode: 403,
+          canConfigureFlag: false,
+          leaksBaseUrl: false,
+        });
+
+        // Superadmin configures DeepSeek key once (also verify baseUrl-change without key is blocked)
+        trackBadResponses = false;
         const llmChecks = await page.evaluate(async (mockBase) => {
           const st0 = await API.request('/llm/status');
-          const fbBrief = await API.request('/homepage/insights/ai-brief', { method: 'POST', body: '{}' });
+          const fbBrief = await API.request('/news/ai-brief', { method: 'POST', body: '{}' });
           const prov0 = await API.request('/agent/provider');
+          const ssrfGuard = await fetch('/api/agent/provider', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'test', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: '' }),
+          });
           const testOk = await API.request('/agent/provider', {
             method: 'POST',
-            body: JSON.stringify({ action: 'test', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-test-key' }),
+            body: JSON.stringify({ action: 'test', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-admin-shared-key' }),
           });
           const saved = await API.request('/agent/provider', {
             method: 'POST',
-            body: JSON.stringify({ action: 'save', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-test-key' }),
+            body: JSON.stringify({ action: 'save', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-admin-shared-key' }),
           });
-          const aiBrief = await API.request('/homepage/insights/ai-brief', { method: 'POST', body: JSON.stringify({ publish: true }) });
-          const aiSum = await API.request('/homepage/insights/ai-summarize', {
+          const aiBrief = await API.request('/news/ai-brief', { method: 'POST', body: JSON.stringify({ publish: true }) });
+          const aiSum = await API.request('/news/ai-summarize', {
             method: 'POST',
-            body: JSON.stringify({ title: '测试论文', source: 'arXiv', summary: '原始摘要' }),
-          });
-          await API.request('/agent/provider', {
-            method: 'POST',
-            body: JSON.stringify({ action: 'restore', revision: saved.revision }),
+            body: JSON.stringify({ title: '测试行业新闻', source: '量子位', summary: '原始摘要' }),
           });
           return {
+            savedRev: saved.revision,
             hasCaps: Array.isArray(st0.capabilities) && st0.capabilities.includes('insights.brief'),
             fbMode: fbBrief.mode,
+            ssrfBlocked: ssrfGuard.status === 400,
             testOk: Boolean(testOk.ok),
             savedKeySet: Boolean(saved.keySet),
             aiBriefMode: aiBrief.mode,
             aiBriefPublished: Boolean(aiBrief.publishedId),
             aiSumMode: aiSum.mode,
-            aiSumHasText: aiSum.summary.includes('DeepSeek(deepseek-chat)'),
+            aiSumHasText: aiSum.summary.includes('DeepSeek(deepseek-chat|auth=true)'),
           };
         }, `http://127.0.0.1:${llmPort}`);
+        trackBadResponses = true;
+
+        // Now ordinary member uses the admin's shared DeepSeek quota seamlessly (chat + news summarize)!
+        const memberSharedQuota = await memberPage.evaluate(async () => {
+          const chat = await API.request('/agent/chat', {
+            method: 'POST',
+            body: JSON.stringify({ message: '帮我总结一下实验室当前概况' }),
+          });
+          const sum = await API.request('/news/ai-summarize', {
+            method: 'POST',
+            body: JSON.stringify({ title: '具身智能 VLA 最新进展', source: '量子位', summary: '原始摘要' }),
+          });
+          return {
+            chatUsedAdminKey: String(chat.reply || '').includes('DeepSeek(deepseek-chat|auth=true)'),
+            sumUsedAdminKey: sum.mode === 'llm' && String(sum.summary || '').includes('DeepSeek(deepseek-chat|auth=true)'),
+          };
+        });
+        assert.deepEqual(memberSharedQuota, { chatUsedAdminKey: true, sumUsedAdminKey: true });
+
+        // Restore server default provider config
+        await page.evaluate(async (rev) => {
+          await API.request('/agent/provider', { method: 'POST', body: JSON.stringify({ action: 'restore', revision: rev }) });
+        }, llmChecks.savedRev);
+
+        delete llmChecks.savedRev;
         assert.deepEqual(llmChecks, {
           hasCaps: true,
           fbMode: 'fallback',
+          ssrfBlocked: true,
           testOk: true,
           savedKeySet: true,
           aiBriefMode: 'llm',
@@ -845,14 +966,6 @@ try {
       } finally {
         mockLlmServer.close();
       }
-
-      // Verify mobile layout with new insights section has zero horizontal overflow
-      const mvCtx = await createTrackedContext({ width: 390, height: 844 });
-      const mvp = await mvCtx.newPage();
-      await mvp.goto(BASE_URL, { waitUntil: 'networkidle' });
-      await mvp.locator('#insights').scrollIntoViewIfNeeded();
-      assert.ok(await mvp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-      await mvCtx.close();
     } finally {
       rssServer.close();
     }

@@ -2,6 +2,7 @@ import { serveFrontend } from './server/frontend.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import {
+  BASE_PATH,
   BASE_URL,
   DB_PATH,
   HOST,
@@ -70,7 +71,12 @@ function checkSameOrigin(req) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = url.pathname;
+    const rawPathname = url.pathname;
+    const pathname = BASE_PATH && rawPathname.startsWith(BASE_PATH + '/')
+      ? rawPathname.slice(BASE_PATH.length)
+      : BASE_PATH && rawPathname === BASE_PATH
+        ? '/'
+        : rawPathname;
 
     // 1. Real-time SSE stream
     if (pathname === '/events' && req.method === 'GET') {

@@ -39,7 +39,7 @@ const DEFAULT_NAV = [
   { id: 'announcements', label: '公告管理', icon: 'bell', permission: 'page:announcements', param: '' },
   { id: 'updates', label: '平台更新管理', icon: 'history', permission: 'action:announcement.create', param: '' },
   { id: 'reminders', label: '登录提醒', icon: 'bell', permission: 'action:announcement.create', param: '' },
-  { id: 'news', label: '实时动态', icon: 'wifi', permission: 'page:news', param: '' },
+  { id: 'news', label: '行业前沿', icon: 'wifi', permission: 'page:news', param: '' },
   { id: 'email', label: '邮件通知', icon: 'mail', permission: 'page:email', param: '' },
   { id: 'groups', label: '小组管理', icon: 'users', permission: 'page:groups', param: '' },
   { id: 'login-logs', label: '登录日志', icon: 'history', permission: 'page:loginlogs', param: '' },

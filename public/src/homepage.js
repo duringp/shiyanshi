@@ -18,10 +18,7 @@ let _hpLoading = false;
 let _hpWorks = null;        // 作品集草稿（渲染与提交都以它为准）
 let _hpMembers = null;      // 团队成员草稿（老师 + 学生，提交时按组内顺序记账）
 let _hpDocs = null;         // 报名材料草稿（可下载文档列表）
-let _hpAchievements = null; // 学术成果与精选热点草稿
-let _hpInsightsCfg = null;  // 行业热点播报与 RSS 源草稿
 let _hpShare = null;        // 官网分享与 SEO 配置草稿
-let _hpSyncing = false;
 let _hpFocusKey = null;     // 最近操作的媒体位 key，用于在预览里描边定位
 let _hpPane = window.matchMedia('(min-width: 1000px)').matches;
 let _hpTextPreview = false;
@@ -30,15 +27,13 @@ let _hpDocChanged = false;
 let _hpPreviewTimer;
 const hpFrames = new Map();         // 预览面板开关
 
-async function ensureHp(){if(_hp)return;return uxResource('homepage',()=>API.request('/homepage'),data=>{_hp=data;_hpWorks=(_hp.works||[]).map(w=>({...w}));_hpMembers=(_hp.members||[]).map(m=>({...m}));_hpDocs=(_hp.docs||[]).map(d=>({...d}));_hpAchievements=(_hp.achievements||[]).map(a=>({...a,tags:[...(a.tags||[])]}));_hpInsightsCfg={autoPlay:_hp.insightsConfig?.autoPlay!==false,intervalSec:Number(_hp.insightsConfig?.intervalSec||6),maxNews:Number(_hp.insightsConfig?.maxNews||12),feeds:(_hp.insightsConfig?.feeds||[]).map(f=>({...f})),lastSync:_hp.insightsConfig?.lastSync||null,envFeedCount:Number(_hp.insightsConfig?.envFeedCount||0)};_hpShare={...(_hp.share||{})};});}
+async function ensureHp(){if(_hp)return;return uxResource('homepage',()=>API.request('/homepage'),data=>{_hp=data;_hpWorks=(_hp.works||[]).map(w=>({...w}));_hpMembers=(_hp.members||[]).map(m=>({...m}));_hpDocs=(_hp.docs||[]).map(d=>({...d}));_hpShare={...(_hp.share||{})};});}
 
 function refreshHp() {
   _hp = null;
   _hpWorks = null;
   _hpMembers = null;
   _hpDocs = null;
-  _hpAchievements = null;
-  _hpInsightsCfg = null;
   _hpShare = null;
   delete UX.resources.homepage;
   ensureHp();
@@ -56,7 +51,6 @@ function homepagePage() {
     ['works', '作品集', () => worksPanel()],
     ['team', '团队', () => membersPanel()],
     ['docs', '报名材料', () => docsPanel()],
-    ['insights', '学术与热点', () => insightsPanel()],
     ['share', '分享与 SEO', () => sharePanel()],
   ]);
   return `<div class="page-fit hp-editor">${heading('主页管理', '管理官网公开内容，保存后刷新官网即可查看。', '', 'HOMEPAGE / 官网内容')}${tabs}</div>`;
@@ -68,7 +62,7 @@ function hpPreviewPane() {
 }
 
 function textsPanel() {
-  const sections = {hero:'首页首屏', demo:'作品演示', uav:'无人机导航', build:'实物调试', works:'作品集', research:'技术方向', insights:'学术与热点', news:'动态', team:'团队', join:'加入我们'};
+  const sections = {hero:'首页首屏', demo:'作品演示', uav:'无人机导航', build:'实物调试', works:'作品集', research:'技术方向', news:'动态', team:'团队', join:'加入我们'};
   const groups = new Map();
   for (const item of _hp.texts || []) {
     const name = sections[item.key.split('.')[0]] || '其他';
@@ -576,111 +570,7 @@ async function uploadDocFile(i) {
   }
 }
 
-// ══════════════════ 学术成果与行业实时热点 ══════════════════
-
-function hpAchievementRow(a, i) {
-  const kinds = _hp.achievementKinds || [
-    { key: 'paper', label: '学术论文' },
-    { key: 'patent', label: '发明专利' },
-    { key: 'opensource', label: '开源项目' },
-    { key: 'award', label: '竞赛荣誉' },
-    { key: 'hotspot', label: '行业深度' },
-  ];
-  const opts = kinds.map((k) => `<option value="${esc(k.key)}" ${a.kind === k.key ? 'selected' : ''}>${esc(k.label)}</option>`).join('');
-  const tagsStr = Array.isArray(a.tags) ? a.tags.join(', ') : String(a.tags || '');
-  return `<div class="hp-ach-card" data-hp-ach="${i}">
-    <div class="hp-ach-head">
-      <select class="hp-val hp-ach-kind" data-a-kind aria-label="条目类型">${opts}</select>
-      <input class="hp-val" data-a-title value="${esc(a.title || '')}" maxlength="120" placeholder="标题（论文题目、开源项目、奖项或行业专题）" aria-label="标题">
-      <div class="hp-ach-flags">
-        <label class="small muted"><input type="checkbox" data-a-featured ${a.featured ? 'checked' : ''}> 置顶播报</label>
-        <label class="small muted"><input type="checkbox" data-a-visible ${a.visible !== false ? 'checked' : ''}> 展示</label>
-      </div>
-    </div>
-    <div class="hp-ach-meta">
-      <input class="hp-val" data-a-venue value="${esc(a.venue || '')}" maxlength="80" placeholder="来源 / 期刊会议 / 赛事名称" aria-label="来源">
-      <input class="hp-val" data-a-authors value="${esc(a.authors || '')}" maxlength="80" placeholder="作者或团队（可选）" aria-label="作者">
-      <input class="hp-val" data-a-date value="${esc(a.date || '')}" maxlength="20" placeholder="日期（如 2026-09）" aria-label="日期">
-    </div>
-    <div class="hp-ach-meta">
-      <input class="hp-val" data-a-url value="${esc(a.url || '')}" maxlength="500" placeholder="原文 / 论文 / GitHub 链接（可选，https://…）" aria-label="原文链接">
-      <input class="hp-val" data-a-tags value="${esc(tagsStr)}" maxlength="120" placeholder="关键词标签（逗号分隔，如 具身智能, SLAM, VLA）" aria-label="标签">
-    </div>
-    <textarea class="hp-val" data-a-summary rows="2" maxlength="1200" placeholder="速读摘要与核心亮点，访客在官网可直接快速阅读…" aria-label="摘要">${esc(a.summary || '')}</textarea>
-    <div class="hp-work-ops">
-      ${btn('AI 提炼摘要', 'hp-ach-ai-sum', 'small', `data-id="${i}"`)}
-      ${btn('上移', 'hp-ach-up', 'small', `data-id="${i}"`)}
-      ${btn('下移', 'hp-ach-down', 'small', `data-id="${i}"`)}
-      ${btn('删除', 'hp-ach-del', 'small text', `data-id="${i}"`)}
-    </div>
-  </div>`;
-}
-
-function hpFeedRow(f, i) {
-  return `<div class="hp-feed-row" data-hp-feed="${i}">
-    <label class="hp-feed-on"><input type="checkbox" data-f-enabled ${f.enabled ? 'checked' : ''} aria-label="启用该源"></label>
-    <input class="hp-val" data-f-name value="${esc(f.name || '')}" maxlength="40" placeholder="来源名称（如 arXiv cs.RO）" aria-label="来源名称">
-    <input class="hp-val hp-feed-cat" data-f-cat value="${esc(f.category || '行业热点')}" maxlength="24" placeholder="分类标签" aria-label="分类">
-    <input class="hp-val hp-feed-url" data-f-url value="${esc(f.url || '')}" maxlength="300" placeholder="RSS / Atom 订阅链接（https://…）" aria-label="订阅地址">
-    ${btn('移除', 'hp-feed-del', 'small text', `data-id="${i}"`)}
-  </div>`;
-}
-
-function insightsPanel() {
-  const cfg = _hpInsightsCfg || { autoPlay: true, intervalSec: 6, maxNews: 12, feeds: [] };
-  const list = _hpAchievements || [];
-  const lastSync = cfg.lastSync;
-  const llm = _hp.llmStatus || {};
-  const llmNote = llm.keySet
-    ? `DeepSeek 大模型已接入（模型：${llm.model || 'deepseek-chat'}，来源：${llm.keySource === 'web' ? '后台配置' : '环境变量'}）`
-    : `DeepSeek 大模型接口已预留（默认 ${llm.model || 'deepseek-chat'}，暂未配置 API Key；填入密钥后可自动生成行业快报与论文速读摘要）`;
-  const deepSeekBtn = typeof deepSeekConfigButton === 'function' ? deepSeekConfigButton() : '';
-  const syncSummary = lastSync?.syncedAt
-    ? `上次同步：${new Date(lastSync.syncedAt).toLocaleString('zh-CN')}（源 ${lastSync.feedCount || 0} 个，新增 ${lastSync.added || 0} 条${lastSync.errors?.length ? `，${lastSync.errors.length} 个源暂不可达` : ''}）`
-    : '尚未手动同步行业源；勾选下方推荐源或添加自定义 RSS/Atom 链接后即可一键抓取。';
-  const feedsHtml = (cfg.feeds || []).map(hpFeedRow).join('');
-  const achHtml = list.map(hpAchievementRow).join('');
-  return `<div class="hp-ins-stack">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>行业实时热点源与播报</h2>
-        <div class="row">
-          ${deepSeekBtn}
-          ${btn('AI 生成行业快报', 'hp-ins-ai-brief', 'small')}
-          ${btn('新增订阅源', 'hp-feed-add', 'small')}
-          ${btn(_hpSyncing ? '同步中…' : '立即抓取热点', 'hp-ins-sync', 'small')}
-          ${btn('一键启用推荐源并抓取', 'hp-ins-sync-all', 'small')}
-          ${btn('保存播报配置', 'hp-ins-cfg-save', 'primary')}
-        </div>
-      </div>
-      <div class="hp-ins-box">
-        <p class="muted small">官网「学术成果与行业前沿」会自动汇总「实时动态」中的公开资讯与下方 RSS/Atom 订阅源，并在前台实时轮播，方便访客速读。<a href="/#insights" target="_blank" rel="noopener">查看官网专区 ↗</a></p>
-        <div class="hp-sync-note small"><strong>大模型状态：</strong>${esc(llmNote)}</div>
-        <div class="hp-ins-controls">
-          <label class="hp-check-pill"><input type="checkbox" id="hpInsAutoPlay" ${cfg.autoPlay !== false ? 'checked' : ''}> 自动轮播行业热点</label>
-          <label class="hp-inline-field">轮播间隔（秒）<input class="hp-val" id="hpInsInterval" type="number" min="3" max="30" value="${Number(cfg.intervalSec || 6)}"></label>
-          <label class="hp-inline-field">官网展示最新热点数<input class="hp-val" id="hpInsMaxNews" type="number" min="3" max="30" value="${Number(cfg.maxNews || 12)}"></label>
-        </div>
-        <div class="hp-sync-note small muted">${esc(syncSummary)}${cfg.envFeedCount ? ` · 环境变量已配置 ${cfg.envFeedCount} 个源` : ''}</div>
-        <div class="hp-feed-list">${feedsHtml || '<p class="muted small">暂无订阅源，点右上角「新增订阅源」添加 RSS/Atom 地址。</p>'}</div>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>学术成果与精选专栏</h2>
-        <div class="row">
-          ${btn('新增成果条目', 'hp-ach-add', 'small')}
-          ${btn('保存学术成果', 'hp-ach-save', 'primary')}
-        </div>
-      </div>
-      <div class="hp-ins-box">
-        <p class="muted small">录入论文、发明专利、开源项目、竞赛获奖或行业深度解读；访客可在官网按分类筛选、点击速读或一键分享单条直达链接。</p>
-        <div class="hp-ach-list">${achHtml || '<p class="muted small">暂无成果条目，点击「新增成果条目」开始录入。</p>'}</div>
-      </div>
-    </section>
-  </div>`;
-}
+// ══════════════════ 分享卡片与 SEO ══════════════════
 
 function sharePanel() {
   const s = _hpShare || {};
@@ -693,13 +583,12 @@ function sharePanel() {
       <div class="row">
         <a class="btn small" href="/sitemap.xml" target="_blank" rel="noopener">Sitemap ↗</a>
         <a class="btn small" href="/robots.txt" target="_blank" rel="noopener">Robots ↗</a>
-        <a class="btn small" href="/rss.xml" target="_blank" rel="noopener">RSS 订阅 ↗</a>
         ${btn('保存分享与 SEO', 'hp-share-save', 'primary')}
       </div>
     </div>
     <div class="hp-ins-box hp-share-grid">
       <div class="hp-share-form">
-        <label class="hp-row"><span class="hp-label">站点名称（og:site_name / RSS 频道名）</span>
+        <label class="hp-row"><span class="hp-label">站点名称（og:site_name）</span>
           <input class="hp-val" id="hpShareSiteName" value="${esc(s.siteName || '具身智能实验室')}" maxlength="60"></label>
         <label class="hp-row"><span class="hp-label">分享与搜索标题（&lt;title&gt; / og:title）</span>
           <input class="hp-val" id="hpShareTitle" value="${esc(title)}" maxlength="100"></label>
@@ -720,45 +609,10 @@ function sharePanel() {
             <span class="small muted">${esc(location.host)} · Open Graph + JSON-LD</span>
           </div>
         </div>
-        <p class="small muted" style="margin-top:12px">系统会自动按当前域名生成 Canonical、Open Graph、Twitter Card、JSON-LD 结构化数据，并提供 <code>/sitemap.xml</code>、<code>/robots.txt</code> 与 <code>/rss.xml</code>。</p>
+        <p class="small muted" style="margin-top:12px">系统会自动按当前域名生成 Canonical、Open Graph、Twitter Card、JSON-LD 结构化数据，并提供 <code>/sitemap.xml</code> 与 <code>/robots.txt</code>。</p>
       </aside>
     </div>
   </section>`;
-}
-
-function hpSyncAchievements() {
-  document.querySelectorAll('[data-hp-ach]').forEach((row) => {
-    const a = _hpAchievements && _hpAchievements[Number(row.dataset.hpAch)];
-    if (!a) return;
-    a.kind = row.querySelector('[data-a-kind]').value;
-    a.title = row.querySelector('[data-a-title]').value;
-    a.venue = row.querySelector('[data-a-venue]').value;
-    a.authors = row.querySelector('[data-a-authors]').value;
-    a.date = row.querySelector('[data-a-date]').value;
-    a.url = row.querySelector('[data-a-url]').value;
-    a.tags = row.querySelector('[data-a-tags]').value.split(/[,，、]+/).map((s) => s.trim()).filter(Boolean);
-    a.summary = row.querySelector('[data-a-summary]').value;
-    a.featured = row.querySelector('[data-a-featured]').checked;
-    a.visible = row.querySelector('[data-a-visible]').checked;
-  });
-}
-
-function hpSyncInsightsCfg() {
-  if (!_hpInsightsCfg) return;
-  const ap = document.getElementById('hpInsAutoPlay');
-  const iv = document.getElementById('hpInsInterval');
-  const mx = document.getElementById('hpInsMaxNews');
-  if (ap) _hpInsightsCfg.autoPlay = ap.checked;
-  if (iv) _hpInsightsCfg.intervalSec = Number(iv.value || 6);
-  if (mx) _hpInsightsCfg.maxNews = Number(mx.value || 12);
-  document.querySelectorAll('[data-hp-feed]').forEach((row) => {
-    const f = _hpInsightsCfg.feeds[Number(row.dataset.hpFeed)];
-    if (!f) return;
-    f.enabled = row.querySelector('[data-f-enabled]').checked;
-    f.name = row.querySelector('[data-f-name]').value;
-    f.category = row.querySelector('[data-f-cat]').value;
-    f.url = row.querySelector('[data-f-url]').value;
-  });
 }
 
 function hpSyncShare() {
@@ -773,67 +627,10 @@ function hpSyncShare() {
   };
 }
 
-async function saveAchievements() {
-  hpSyncAchievements();
-  try {
-    const res = await API.request('/homepage/achievements', {
-      method: 'POST',
-      body: JSON.stringify({ achievements: _hpAchievements || [] }),
-    });
-    _hpAchievements = (res.achievements || []).map((a) => ({ ...a, tags: [...(a.tags || [])] }));
-    _hp.achievements = _hpAchievements;
-    toast('学术成果与专栏已保存，官网刷新即生效');
-    render();
-  } catch (e) {
-    toast(e.message || '保存失败', true);
-  }
-}
-
-async function saveInsightsCfg() {
-  hpSyncInsightsCfg();
-  try {
-    const res = await API.request('/homepage/insights-config', {
-      method: 'POST',
-      body: JSON.stringify({ insightsConfig: _hpInsightsCfg }),
-    });
-    _hpInsightsCfg = { ..._hpInsightsCfg, ...(res.insightsConfig || {}) };
-    toast('热点播报与订阅源配置已保存');
-    render();
-  } catch (e) {
-    toast(e.message || '保存失败', true);
-  }
-}
-
-async function syncInsightsNow(enableDefaults = false) {
-  if (_hpSyncing) return;
-  hpSyncInsightsCfg();
-  _hpSyncing = true;
-  render();
-  try {
-    if (!enableDefaults) {
-      await API.request('/homepage/insights-config', {
-        method: 'POST',
-        body: JSON.stringify({ insightsConfig: _hpInsightsCfg }),
-      });
-    }
-    const res = await API.request('/homepage/insights/sync', {
-      method: 'POST',
-      body: JSON.stringify({ enableDefaults }),
-    });
-    toast(res.feedCount ? `已检查 ${res.feedCount} 个行业源，新增 ${res.added} 条实时热点` : '尚未启用任何 RSS 订阅源');
-    refreshHp();
-  } catch (e) {
-    toast(e.message || '同步失败', true);
-  } finally {
-    _hpSyncing = false;
-    render();
-  }
-}
-
 async function saveShareCfg() {
   hpSyncShare();
   try {
-    const res = await API.request('/homepage/insights-config', {
+    const res = await API.request('/homepage/share', {
       method: 'POST',
       body: JSON.stringify({ share: _hpShare }),
     });
@@ -843,56 +640,6 @@ async function saveShareCfg() {
     render();
   } catch (e) {
     toast(e.message || '保存失败', true);
-  }
-}
-
-async function hpGenerateAiBrief() {
-  try {
-    toast('正在生成行业速读快报…');
-    const data = await API.request('/homepage/insights/ai-brief', { method: 'POST', body: '{}' });
-    const modeTip = data.mode === 'llm'
-      ? `由 DeepSeek（${data.model}）生成，可直接发布到官网播报条置顶展示。`
-      : `当前未配置 DeepSeek API Key（或调用降级），以下为本地结构化汇总预览；点击「DeepSeek 配置」填入密钥即可切换大模型生成。`;
-    modal(
-      'AI 行业速读快报预览',
-      `<p class="muted small">${esc(modeTip)}</p>
-      <div class="field"><label>快报标题</label><input name="title" value="${esc(data.title || '')}" maxlength="120" required></div>
-      <div class="field" style="margin-top:12px"><label>快报正文</label><textarea name="summary" rows="8" maxlength="2000" required>${esc(data.summary || '')}</textarea></div>`,
-      '发布到官网播报',
-      async (f) => {
-        await API.request('/homepage/insights/ai-brief', {
-          method: 'POST',
-          body: JSON.stringify({
-            publish: true,
-            title: f.get('title').trim(),
-            summary: f.get('summary').trim(),
-          }),
-        });
-        document.querySelector('#modal')?.close();
-        toast('行业快报已置顶发布到官网');
-        refreshHp();
-      },
-    );
-  } catch (e) {
-    toast(e.message || '生成快报失败', true);
-  }
-}
-
-async function hpSummarizeAchievement(i) {
-  hpSyncAchievements();
-  const item = _hpAchievements && _hpAchievements[Number(i)];
-  if (!item || !item.title.trim()) return toast('请先填写条目标题', true);
-  try {
-    toast('正在提炼速读摘要…');
-    const data = await API.request('/homepage/insights/ai-summarize', {
-      method: 'POST',
-      body: JSON.stringify({ title: item.title, source: item.venue, summary: item.summary }),
-    });
-    item.summary = data.summary || item.summary;
-    render();
-    toast(data.mode === 'llm' ? `已由 DeepSeek（${data.model}）提炼摘要，点「保存学术成果」生效` : '尚未配置 DeepSeek Key，已保留本地摘要');
-  } catch (e) {
-    toast(e.message || '提炼失败', true);
   }
 }
 
@@ -1453,62 +1200,6 @@ window.HOMEPAGE_ACTIONS = {
     render();
     toast('已移除，点「保存报名材料」生效');
   },
-  'hp-ach-add': () => {
-    hpSyncAchievements();
-    _hpAchievements = _hpAchievements || [];
-    _hpAchievements.unshift({
-      id: '',
-      kind: 'paper',
-      title: '',
-      venue: '',
-      authors: '',
-      date: new Date().toISOString().slice(0, 7),
-      summary: '',
-      url: '',
-      tags: ['具身智能'],
-      featured: true,
-      visible: true,
-    });
-    render();
-  },
-  'hp-ach-up': (i) => {
-    hpSyncAchievements();
-    const idx = Number(i);
-    if (idx <= 0 || idx >= _hpAchievements.length) return;
-    const [row] = _hpAchievements.splice(idx, 1);
-    _hpAchievements.splice(idx - 1, 0, row);
-    render();
-  },
-  'hp-ach-down': (i) => {
-    hpSyncAchievements();
-    const idx = Number(i);
-    if (idx < 0 || idx >= _hpAchievements.length - 1) return;
-    const [row] = _hpAchievements.splice(idx, 1);
-    _hpAchievements.splice(idx + 1, 0, row);
-    render();
-  },
-  'hp-ach-del': (i) => {
-    hpSyncAchievements();
-    _hpAchievements.splice(Number(i), 1);
-    render();
-    toast('已移除，点「保存学术成果」生效');
-  },
-  'hp-ach-save': () => saveAchievements(),
-  'hp-ach-ai-sum': (i) => hpSummarizeAchievement(i),
-  'hp-ins-ai-brief': () => hpGenerateAiBrief(),
-  'hp-feed-add': () => {
-    hpSyncInsightsCfg();
-    _hpInsightsCfg.feeds.push({ id: '', name: '', url: '', category: '行业热点', enabled: true });
-    render();
-  },
-  'hp-feed-del': (i) => {
-    hpSyncInsightsCfg();
-    _hpInsightsCfg.feeds.splice(Number(i), 1);
-    render();
-  },
-  'hp-ins-cfg-save': () => saveInsightsCfg(),
-  'hp-ins-sync': () => syncInsightsNow(false),
-  'hp-ins-sync-all': () => syncInsightsNow(true),
   'hp-share-save': () => saveShareCfg(),
 };
 

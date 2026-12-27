@@ -452,6 +452,7 @@ function resetPrivateState(nextSession=null) {
   messageReset();
   interestRequests.clear();
   _newsCache=null;
+  if(typeof newsReset==='function')newsReset();
   NAVIGATION_UI.reviewLimit=30;
   announcementListRequest++;
   globalSearchReset();
