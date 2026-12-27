@@ -1,3 +1,4 @@
+import { performanceChecks } from './p0-p1.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
@@ -672,6 +673,7 @@ try {
     await mCtx.close();
   });
 
+  await performanceChecks(browser, BASE_URL, check);
   await memberCtx.close();
   await ctx.close();
 

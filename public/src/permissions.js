@@ -90,11 +90,13 @@ async function loadPermissionData() {
   return {meta,nav};
 }
 function ensurePermMeta() {
-  if (!_permMeta) return uxResource('permissions',loadPermissionData,({meta,nav})=>{
-    if (view!=='permissions') return;
+  const prior=_permMeta;
+  if (permissionDraftDirty() || (prior && permissionDraft().saving)) return;
+  return uxResource('permissions',loadPermissionData,({meta,nav})=>{
+    if (_permMeta!==prior || permissionDraftDirty() || (prior && permissionDraft().saving)) return;
     _permMeta = meta;
     _navAdmin = nav;
-  });
+  },{owner:'permissions',cached:!!prior,ttl:15000});
 }
 function permissionConflict(draft) {
   if (!draft.conflict) return '';
@@ -251,9 +253,9 @@ function permissionGroupButtons(role,group,editable) {
 }
 
 function permissionsPage() {
+  if(uxResourceError('permissions'))return heading('权限配置','')+uxResourceError('permissions');
+  ensurePermMeta();
   if (!_permMeta) {
-    if(uxResourceError('permissions'))return heading('权限配置','')+uxResourceError('permissions');
-    ensurePermMeta();
     return `${heading('权限矩阵', '按左侧菜单栏分类配置菜单、页面与按键权限。', '', 'PERMISSIONS / 权限配置')}<section class="panel"><div class="empty">${icon('shield')}加载中…</div></section>`;
   }
   const canEditMatrix = !!_permMeta.canEditMatrix;

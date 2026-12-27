@@ -341,14 +341,46 @@ function memberForm(id, self = false) {
   );
 }
 
+let statusSaving = null;
+async function saveStatusOptimistically(user, values) {
+  const dialog = document.querySelector('#modal');
+  const form = dialog.querySelector('form');
+  const generation = sessionGeneration, origin = view;
+  const previous = {baseStatus:user.baseStatus, note:user.note};
+  const pending = {baseStatus:values.status, note:values.note.trim()};
+  const active = () => generation===sessionGeneration && me()===user;
+  statusSaving=generation;
+  try {
+    Object.assign(user, pending);
+    dialog.close();
+    render();
+    await API.mutate('/members/me/status', values);
+    if (active()) {
+      if (view===origin && (user.baseStatus!==pending.baseStatus || user.note!==pending.note)) render();
+      toast('状态已更新');
+    }
+  } catch(error) {
+    if (!active()) return;
+    if (user.baseStatus===pending.baseStatus && user.note===pending.note) Object.assign(user, previous);
+    if (view===origin && !dialog.open && form.isConnected) {
+      render();
+      dialog.showModal();
+      throw error; // original form and its draft are still intact
+    }
+    toast(error.message,true);
+  } finally {
+    if (statusSaving===generation) statusSaving=null;
+  }
+}
 function statusForm() {
+  requirePermission(statusSaving!==sessionGeneration, '正在保存状态，请稍候');
   requirePermission(can('action:profile.status'));
   const u = me();
   modal(
     '更新工作状态',
     `${memberStatus(u) === '请假' ? '<div class="notice warning">你当前处于已批准的请假时段，以下状态将在请假结束后显示。</div>' : ''}<div class="form-grid">${selectField('工作状态', 'status', ['空闲', '忙碌'], ['空闲', '忙碌'].includes(u.baseStatus) ? u.baseStatus : '空闲')}${area('状态备注', 'note', u.note, 'maxlength="60" placeholder="例如：调试智能小车，下午可协作"')}</div>`,
     '更新状态',
-    (f) =>
+    (f) => CONFIG.mode==='api' ? saveStatusOptimistically(u,Object.fromEntries(f)) :
       save(
         '/members/me/status',
         Object.fromEntries(f),

@@ -16,33 +16,38 @@ function encoding(req, length) {
     const [name, q = '1'] = item.trim().split(/\s*;\s*q\s*=\s*/);
     weights.set(name, Number(q));
   }
-  const quality = name => weights.get(name) ?? weights.get('*') ?? 0;
+  const quality = (name) => weights.get(name) ?? weights.get('*') ?? 0;
   const best = quality('br') >= quality('gzip') ? 'br' : 'gzip';
   return quality(best) > 0 && quality(best) >= (weights.get('identity') ?? 0) ? best : 'identity';
 }
 
 async function compress(body, name, quality) {
-  if (name === 'br') return br(body, {params:{[constants.BROTLI_PARAM_QUALITY]:quality}});
-  if (name === 'gzip') return gz(body, {level:quality});
+  if (name === 'br') return br(body, { params: { [constants.BROTLI_PARAM_QUALITY]: quality } });
+  if (name === 'gzip') return gz(body, { level: quality });
   return body;
 }
 
 // Shared immutable assets are compressed once. Dynamic JSON uses the async pool at low cost.
 export async function precompress(body) {
-  const [brotli, gzip] = await Promise.all([compress(body,'br',5), compress(body,'gzip',6)]);
-  return {identity:body, br:brotli, gzip};
+  const [brotli, gzip] = await Promise.all([compress(body, 'br', 5), compress(body, 'gzip', 6)]);
+  return { identity: body, br: brotli, gzip };
 }
 
 export function notModified(req, res, headers) {
-  const tag = headers.ETag?.replace(/^W\//,'');
-  if (!tag || !req.headers['if-none-match']?.split(',').some(v =>
-    v.trim()==='*' || v.trim().replace(/^W\//,'')===tag)) return false;
+  const tag = headers.ETag?.replace(/^W\//, '');
+  if (
+    !tag ||
+    !req.headers['if-none-match']
+      ?.split(',')
+      .some((v) => v.trim() === '*' || v.trim().replace(/^W\//, '') === tag)
+  )
+    return false;
   res.writeHead(304, headers);
   res.end();
   return true;
 }
 
-export async function sendText(res, body, headers, status=200, variants=null) {
+export async function sendText(res, body, headers, status = 200, variants = null) {
   const req = res.req;
   headers.Vary = 'Accept-Encoding';
   if (notModified(req, res, headers)) return;
@@ -51,12 +56,12 @@ export async function sendText(res, body, headers, status=200, variants=null) {
   try {
     bytes = variants ? variants[name] : await compress(body, name, 3);
   } catch {
-    name='identity';
-    bytes=body;
+    name = 'identity';
+    bytes = body;
   }
   if (res.destroyed) return;
-  if (name!=='identity') headers['Content-Encoding']=name;
-  headers['Content-Length']=Buffer.byteLength(bytes);
-  res.writeHead(status,headers);
-  res.end(req.method==='HEAD' ? undefined : bytes);
+  if (name !== 'identity') headers['Content-Encoding'] = name;
+  headers['Content-Length'] = Buffer.byteLength(bytes);
+  res.writeHead(status, headers);
+  res.end(req.method === 'HEAD' ? undefined : bytes);
 }

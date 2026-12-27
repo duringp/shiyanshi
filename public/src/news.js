@@ -13,7 +13,10 @@ function _mockNews() {
   ];
 }
 
-async function ensureNews() { if(_newsCache)return; return uxResource('news',()=>CONFIG.mode==='api'?API.request('/news'):_mockNews(),data=>{_newsCache=data;}); }
+function ensureNews() {
+  return uxResource('news',()=>CONFIG.mode==='api'?API.request('/news'):_mockNews(),
+    data=>{_newsCache=data;},{owner:'news',cached:!!_newsCache});
+}
 
 function newsDateHeading(item, previous, offset) {
   const title = dayDivider(item.publishedAt, previous?.publishedAt);

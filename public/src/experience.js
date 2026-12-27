@@ -54,14 +54,51 @@ function uxAfterRender() {
   UX.pageBaseline=['permissions','email','homepage'].includes(view)?uxPageFingerprint():null;
   uxSaveView();
 }
-function uxResource(key,loader,setter) {
-  if(UX.resources[key]?.status==='pending'||UX.resources[key]?.status==='error')return;
-  const generation=sessionGeneration, owner=view, param=routeParam;
-  UX.resources[key]={status:'pending'};
-  return Promise.resolve().then(loader).then(data=>{if(generation===sessionGeneration){setter(data);UX.resources[key]={status:'ready'};}})
-    .catch(e=>{if(generation===sessionGeneration)UX.resources[key]={status:'error',message:e.message};})
-    .finally(()=>{if(generation===sessionGeneration && owner===view && param===routeParam && !uxPageDirty())render();});
+function uxResource(key,loader,setter,{owner=view,cached=false,ttl=30000}={}) {
+  const state=UX.resources[key];
+  if (state?.status==='pending' || state?.status==='error') return;
+  if (cached && (CONFIG.mode!=='api' || Date.now()-state?.at<ttl)) return;
+  const generation=sessionGeneration, param=owner===view?routeParam:'';
+  const task=UX.resources[key]={status:'pending'};
+  const current=()=>generation===sessionGeneration && UX.resources[key]===task;
+  return Promise.resolve().then(loader).then(data=>{
+    if (!current()) return;
+    setter(data);
+    Object.assign(task,{status:'ready',at:Date.now()});
+  }).catch(e=>{
+    if (!current()) return;
+    if (cached && e.status!==403) Object.assign(task,{status:'ready',at:Date.now()});
+    else if (!cached && owner!==view) delete UX.resources[key];
+    else Object.assign(task,{status:'error',message:e.message});
+  }).finally(()=>{
+    if (current() && owner===view && param===routeParam && !uxPageDirty() &&
+        !(cached && document.activeElement?.matches('input,textarea,select'))) render();
+  });
 }
+
+// Only warm the hovered destination. Most pages already live in the workspace snapshot.
+let navWarmTimer;
+function warmNavigation(event) {
+  const button=event.target.closest?.('.sidebar [data-action="nav"][data-view]');
+  if (!button || (event.type==='pointerenter' && event.target!==button)) return;
+  clearTimeout(navWarmTimer);
+  const generation=sessionGeneration, target=button.dataset.view;
+  navWarmTimer=setTimeout(()=>{
+    if (generation!==sessionGeneration || !button.isConnected || target===view ||
+        document.hidden || navigator.connection?.saveData || CONFIG.mode!=='api' || !me()) return;
+    const item=routeItem(target);
+    if (!item || (item.permission && !can(item.permission))) return;
+    if (target==='news') ensureNews();
+    if (target==='leaderboard') ensureLeaderboard(pointsPeriod);
+    if (target==='permissions') ensurePermMeta();
+    if (target==='forum') forumEnsure();
+  },80);
+}
+document.addEventListener('pointerenter',warmNavigation,true);
+document.addEventListener('focusin',warmNavigation);
+for (const type of ['pointerleave','focusout']) document.addEventListener(type,event=>{
+  if (event.target.matches?.('.sidebar [data-action="nav"]')) clearTimeout(navWarmTimer);
+},true);
 function uxResourceError(key) {
   const state=UX.resources[key];
   return state?.status==='error'?`<section class="panel state-error" role="alert"><p>${esc(state.message||'读取失败')}</p>${btn('重试','ux-resource-retry','',`data-id="${esc(key)}"`)}</section>`:'';

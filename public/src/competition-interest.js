@@ -105,22 +105,27 @@ async function competitionSetInterest(id) {
   const user=me().id, generation=sessionGeneration;
   const interested=!c.interestIds?.includes(user);
   requirePermission(!interested || (!c.archived && +serverNow()<competitionOpening(c)), '比赛已开始或归档，不能新增意向');
-  const targets=[...document.querySelectorAll('[data-action="competition-interest"]')].filter(b=>b.dataset.id===id);
+  const active=()=>generation===sessionGeneration && me()?.id===user;
+  const before=c.interestIds || [];
+  const pending=interested ? [...before,user] : before.filter(id=>id!==user);
   interestRequests.add(id);
-  for (const b of targets) { b.disabled=true; b.setAttribute('aria-busy','true'); }
   try {
-    await API.mutate('/competitions/'+encodeURIComponent(id)+'/interest',{interested},()=>{
-      const ids = new Set(c.interestIds || []);
-      if (interested) ids.add(user); else ids.delete(user);
-      c.interestIds=[...ids];
-    });
-    if (generation!==sessionGeneration || me()?.id!==user) return;
-    interestRequests.delete(id);
-    competitionRepaint();
-    toast(interested ? '已记录参赛意向，正式报名请走主办方渠道。' : '已撤回参赛意向');
+    if (CONFIG.mode==='api') {
+      c.interestIds=pending;
+      for (const el of document.querySelectorAll('[data-interest-for]')) {
+        if (el.dataset.interestFor===id) el.outerHTML=competitionInterest(c,el.classList.contains('ci-compact'));
+      }
+    }
+    await API.mutate('/competitions/'+encodeURIComponent(id)+'/interest',{interested},()=>{c.interestIds=pending;});
+    if (active()) toast(interested ? '已记录参赛意向，正式报名请走主办方渠道。' : '已撤回参赛意向');
+  } catch(error) {
+    if (active() && c.interestIds===pending) c.interestIds=before;
+    throw error;
   } finally {
-    interestRequests.delete(id);
-    for (const b of targets) if (b.isConnected) { b.disabled=false; b.setAttribute('aria-busy','false'); }
+    if (active()) {
+      interestRequests.delete(id);
+      competitionRepaint();
+    }
   }
 }
 async function refreshCompetitionPage(manual=false) {

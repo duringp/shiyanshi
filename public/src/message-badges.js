@@ -196,7 +196,15 @@ function messagePopup(alert) {
   m.dismiss=setTimeout(()=>m.shown?.remove(),8000);
 }
 
+// Only cancel a write's fallback after a newer snapshot. SSE invalidations and polling keep their own timer.
+let writeBadgeTimer, writeBadgeSequence;
+function messageAfterWrite() {
+  clearTimeout(writeBadgeTimer);
+  writeBadgeSequence=workspaceRequest;
+  writeBadgeTimer=setTimeout(messageRefresh,160);
+}
 function messageSnapshot(next,previous) {
+  if (next.notificationSummary && workspaceRequest>writeBadgeSequence) clearTimeout(writeBadgeTimer);
   const incoming=next.notificationSummary,prior=previous?.notificationSummary;
   if(incoming && prior && MESSAGE_FEEDBACK.generation===sessionGeneration && prior.readThrough>incoming.readThrough){
     next.notificationSummary=prior;next.unread_notifications=prior.unread;next.todos=previous.todos;
@@ -293,7 +301,7 @@ function messageSchedule(delay) {
   if(CONFIG.mode!=='api' || !sessionId || document.visibilityState!=='visible') return;
   m.timer=setTimeout(messageRefresh,delay ?? (pushAlive()?90000:20000));
 }
-function messageRefreshSoon() {messageSchedule(130);}
+function messageRefreshSoon() {clearTimeout(writeBadgeTimer);messageSchedule(130);}
 function messageMounted() {
   if(!me() || !document.querySelectorAll) return;
   if(MESSAGE_FEEDBACK.generation!==sessionGeneration){
@@ -312,6 +320,7 @@ function messageMounted() {
   if(typeof enterLoginReminders==='function')enterLoginReminders();
 }
 function messageReset() {
+  clearTimeout(writeBadgeTimer);
   if(typeof resetLoginReminders==='function')resetLoginReminders();
   const m=MESSAGE_FEEDBACK;
   clearTimeout(m.timer);clearTimeout(m.dismiss);m.shown?.remove();m.observer?.disconnect();

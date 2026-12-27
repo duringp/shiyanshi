@@ -16,7 +16,11 @@ function _mockLeaderboard(period) {
   };
 }
 
-async function ensureLeaderboard(period){if(_lbCache[period])return;return uxResource('leaderboard-'+period,()=>CONFIG.mode==='api'?API.request('/points/leaderboard?period='+period):_mockLeaderboard(period),data=>{_lbCache[period]=data;});}
+function ensureLeaderboard(period) {
+  return uxResource('leaderboard-'+period,
+    ()=>CONFIG.mode==='api'?API.request('/points/leaderboard?period='+period):_mockLeaderboard(period),
+    data=>{_lbCache[period]=data;},{owner:'leaderboard',cached:!!_lbCache[period]});
+}
 
 function leaderboardPage() {
   const staffConfig = can('action:points.rules');
@@ -27,8 +31,8 @@ function leaderboardPage() {
     ['all', '累计'],
   ].map(([k, l]) => `<button class="vt ${pointsPeriod === k ? 'active' : ''}" data-action="lb-period" data-id="${k}">${l}</button>`).join('')}</div>`;
   if(uxResourceError('leaderboard-'+pointsPeriod))return head+tabs+uxResourceError('leaderboard-'+pointsPeriod);
+  ensureLeaderboard(pointsPeriod);
   if (!_lbCache[pointsPeriod]) {
-    ensureLeaderboard(pointsPeriod);
     return `${head}${tabs}<section class="panel"><div class="empty">${icon('clock')}加载中…</div></section>`;
   }
   const ranking = _lbCache[pointsPeriod].ranking || [];

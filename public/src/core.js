@@ -208,7 +208,8 @@ const API = {
         throw err;
       }
       if (data === null) throw new Error('接口未返回有效 JSON 数据');
-      if (refreshBadges && init.method && !['GET','HEAD'].includes(init.method.toUpperCase()) && !path.startsWith('/auth/') && typeof messageRefreshSoon === 'function') messageRefreshSoon();
+      if (refreshBadges && init.method && !['GET','HEAD'].includes(init.method.toUpperCase()) &&
+          !path.startsWith('/auth/') && typeof messageAfterWrite === 'function') messageAfterWrite();
       return data.data ?? data;
     } catch (e) {
       if (e.name === 'AbortError') {

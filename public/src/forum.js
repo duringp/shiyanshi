@@ -15,6 +15,7 @@ function forumButton(label,action,id='',cls=''){
 }
 const forumStateLabel=s=>({uploading:'上传中',queued:'等待后台处理',processing:'后台处理中',ready:'已就绪',failed:'处理失败',cancelled:'已取消'}[s]||s);
 function forumReset(nextSession=null){
+  forumLikesPending.clear();
   needsReset();
   if(typeof communityReset==='function')communityReset();
   if(typeof bookmarksReset==='function')bookmarksReset();
@@ -510,8 +511,48 @@ async function forumUpload(file,item=null,comment=false,anchor=null){
 }
 function forumFindPost(id){return FORUM.detail?.id===id?FORUM.detail:FORUM.items.find(p=>p.id===id);}
 function forumFindComment(id){return [...FORUM.comments,...Object.values(FORUM.replies).flatMap(r=>r.items)].find(c=>c.id===id);}
-async function forumReact(id,kind){
-  const p=forumFindPost(id);requirePermission(p,'帖子不存在');const data=await forumRequest('posts/'+id+'/reaction/'+kind,{enabled:kind==='like'?!p.liked:!p.bookmarked});
+const forumLikesPending=new Set();
+async function forumLike(id,comment=false) {
+  const action=comment?'forum-comment-like':'forum-like';
+  const key=action+':'+id, generation=sessionGeneration;
+  if (forumLikesPending.has(key)) return;
+  const rows=()=>comment ? [forumFindComment(id)].filter(Boolean)
+    : [...new Set([...FORUM.items,FORUM.detail].filter(item=>item?.id===id))];
+  const source=comment?forumFindComment(id):forumFindPost(id);
+  requirePermission(source,'内容不存在');
+  const enabled=!source.liked;
+  const previous=rows().map(row=>[row,{liked:row.liked,likes:row.likes}]);
+  function paint(row,busy) {
+    if (!row || view!=='forum') return;
+    for (const button of document.querySelectorAll('[data-action="'+action+'"]')) {
+      if (button.dataset.id!==id) continue;
+      button.classList.toggle('f-selected',!!row.liked);
+      button.setAttribute('aria-pressed',String(!!row.liked));
+      button.setAttribute('aria-busy',String(busy));
+      const label=button.querySelector('.f-action-label');
+      if (label) label.textContent=(row.liked?'已赞':'点赞')+(comment&&!row.likes?'':' '+row.likes);
+    }
+  }
+  forumLikesPending.add(key);
+  try {
+    const pending={liked:enabled,likes:Math.max(0,Number(source.likes||0)+(enabled?1:-1))};
+    for (const [row] of previous) Object.assign(row,pending);
+    paint(source,true);
+    const path=comment?'comments/'+id+'/like':'posts/'+id+'/reaction/like';
+    const data=await forumRequest(path,{enabled},{refreshBadges:false,headers:{'X-Workspace-Owner':sessionId}});
+    if (generation===sessionGeneration) for (const row of rows()) Object.assign(row,data);
+  } catch(error) {
+    if (generation===sessionGeneration) for (const [row,before] of previous) Object.assign(row,before);
+    throw error;
+  } finally {
+    if (generation===sessionGeneration) {
+      forumLikesPending.delete(key);
+      paint(rows()[0],false);
+    }
+  }
+}
+async function forumBookmark(id){
+  const p=forumFindPost(id);requirePermission(p,'帖子不存在');const data=await forumRequest('posts/'+id+'/reaction/bookmark',{enabled:!p.bookmarked});
   for(const item of FORUM.items)if(item.id===id)Object.assign(item,data);if(FORUM.detail?.id===id){const need=FORUM.detail.need;Object.assign(FORUM.detail,data);if(need)FORUM.detail.need=need;}forumRender();
 }
 function forumBack(){
@@ -696,7 +737,7 @@ window.FORUM_ACTIONS={
   'forum-clear':()=>{Object.assign(FORUM,{q:'',category:'',tag:'',type:'',author:'',profile:null,scope:'posts',from:'',to:'',feed:'latest'});forumBack();forumLoad();},
   'forum-category':id=>{FORUM.category=id;forumBack();forumLoad();},
   'forum-topic':id=>{FORUM.tag=id;FORUM.feed='latest';forumBack();forumLoad();},
-  'forum-like':id=>forumReact(id,'like'),'forum-bookmark':id=>forumReact(id,'bookmark'),
+  'forum-like':id=>forumLike(id),'forum-bookmark':forumBookmark,
   'forum-profile':async id=>{document.querySelector('#modal')?.close();Object.assign(FORUM,{q:'',tag:'',category:'',type:'',scope:'posts',from:'',to:''});FORUM.profile=await forumRequest('members/'+id);FORUM.author=id;FORUM.feed='latest';forumBack();await forumLoad();},
   'forum-follow':async id=>{const p=FORUM.items.find(p=>p.author.id===id)||FORUM.detail;const data=await forumRequest('members/'+id,{enabled:!p?.following});for(const row of FORUM.items)if(row.author.id===id)row.following=data.following;if(FORUM.detail?.author.id===id)FORUM.detail.following=data.following;forumRender();},
   'forum-delete':async id=>{if(!confirm('删除这条帖子？其他成员将无法查看。'))return;await forumRequest('posts/'+id+'/delete',{});invalidateNeedLists();forumBack();},
@@ -712,7 +753,7 @@ window.FORUM_ACTIONS={
   'forum-report':forumReport,'forum-reply':forumReply,'forum-comment-edit':forumCommentEdit,
   'forum-comment-compose':forumToggleCommentComposer,'forum-reply-cancel':forumCancelReply,
   'forum-comment-delete':async id=>{if(!confirm('删除你的评论？已有回复会保留。'))return;await forumRequest('comments/'+id+'/delete',{});await forumOpen(FORUM.detail.id);},
-  'forum-comment-like':async id=>{const c=forumFindComment(id);const data=await forumRequest('comments/'+id+'/like',{enabled:!c.liked});Object.assign(c,data);forumRender();},
+  'forum-comment-like':id=>forumLike(id,true),
   'forum-replies':id=>forumReplies(id),'forum-replies-more':id=>forumReplies(id,'more'),'forum-replies-full':id=>forumReplies(id,'full'),
   'forum-comments-more':forumMoreComments,
   'forum-save-draft':()=>forumPublish('draft'),

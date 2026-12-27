@@ -146,6 +146,12 @@
   const visible = new Set();
   let playHero = !motion.matches;
   let heroVideo;
+  // Let the poster and initial page assets finish before the automatic video stream competes for bandwidth.
+  let heroReady = document.readyState === 'complete';
+  if (!heroReady) addEventListener('load', () => {
+    heroReady = true;
+    syncMedia();
+  }, {once:true});
   function updateVideo(video) {
     const isHero = video === heroVideo;
     const active = visible.has(isHero ? hero : video) && !document.hidden && !lightbox.open;
@@ -154,7 +160,7 @@
       return;
     }
     if (isHero) {
-      if (manualVideo) return;
+      if (manualVideo || !heroReady) return;
       if (!playHero) {
         video.pause();
         return;

@@ -32,10 +32,6 @@ function go(next, fromHistory = false) {
       history.pushState(null, '', hash);
     } else history.replaceState(null, '', hash);
   }
-  if (base !== 'permissions' && typeof _permMeta !== 'undefined' && _permMeta) {
-    _permMeta = null;
-    _navAdmin = null;
-  }
   if (view !== 'member') DIRECTORY.entry = '';
   if (NAVIGATION_UI.returnTo !== next) NAVIGATION_UI.returnTo = '';
   if (document.querySelector('.sidebar.open')) setMobileMenu(false);
@@ -367,6 +363,11 @@ window.addEventListener('hashchange', () => {
 
 // 撤销授权时失效旧请求和私有缓存。仅导航顺序或授予权限变化时保留编辑中的草稿。
 function accessChanged(reduced) {
+  if (!permissionDraftDirty() && !(_permMeta && permissionDraft().saving)) {
+    delete UX.resources.permissions;
+    _permMeta=null;
+    _navAdmin=null;
+  }
   syncReviewNavigation();
   syncMemberHomeRoute();
   const item = routeItem(view);
@@ -449,6 +450,8 @@ registerRenderer('homepage', homepagePage);
 function resetPrivateState(nextSession=null) {
   if(typeof resetUpdateSession==='function')resetUpdateSession();
   messageReset();
+  interestRequests.clear();
+  _newsCache=null;
   NAVIGATION_UI.reviewLimit=30;
   announcementListRequest++;
   globalSearchReset();
