@@ -2,6 +2,7 @@ import { performanceChecks } from './p0-p1.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fsp from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -660,6 +661,201 @@ try {
       return trend.total >= 5 && lb.ranking.length >= 1;
     }, qaMemberId);
     assert.equal(extraOk, true);
+  });
+
+  // ── 11b. Academic & Live Industry Hotspots Hub + RSS Sync + Share/SEO ──
+  await check('官网学术成果与行业实时热点专区、RSS 同步、速读弹窗与分享 SEO', async () => {
+    // Spin up a local mock RSS server so CI tests never depend on external internet
+    const rssServer = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
+      res.end(`<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel><title>Embodied AI Test Feed</title>
+          <item>
+            <title>具身智能 VLA 模型端侧部署新进展 &amp; 开源基准发布</title>
+            <link>https://example.org/embodied-vla-2026</link>
+            <description><![CDATA[新一代视觉语言动作模型将端侧推理延迟降低至 18ms，开源仿真与真机测评工具链已上线。]]></description>
+            <category>具身智能</category>
+            <category>VLA</category>
+            <pubDate>${new Date().toUTCString()}</pubDate>
+          </item>
+        </channel></rss>`);
+    });
+    await new Promise((resolve) => rssServer.listen(0, '127.0.0.1', resolve));
+    const rssPort = rssServer.address().port;
+    try {
+      const adminRes = await page.evaluate(async (feedUrl) => {
+        const achRes = await API.request('/homepage/achievements', {
+          method: 'POST',
+          body: JSON.stringify({
+            achievements: [
+              {
+                id: 'ach-e2e-paper',
+                kind: 'paper',
+                title: '轻量级双目 SLAM 与四旋翼自主避障实测论文',
+                venue: 'ICRA Workshop 2026',
+                authors: '具身智能实验室团队',
+                date: '2026-10',
+                summary: '提出低功耗嵌入式视觉惯性里程计算法，在板载计算平台上实现 60Hz 闭环避障控制。',
+                url: 'https://example.org/paper-slam',
+                tags: ['SLAM', '无人机'],
+                featured: true,
+                visible: true,
+              },
+            ],
+          }),
+        });
+        await API.request('/homepage/insights-config', {
+          method: 'POST',
+          body: JSON.stringify({
+            insightsConfig: {
+              autoPlay: true,
+              intervalSec: 5,
+              maxNews: 12,
+              feeds: [{ id: 'feed-e2e', name: '具身前沿测试源', url: feedUrl, category: '行业热点', enabled: true }],
+            },
+            share: {
+              title: '具身智能实验室 · 学术与热点专线',
+              description: '实时掌握具身智能行业前沿动态与实验室最新科研成果。',
+              keywords: '具身智能,行业热点,科研成果',
+              ogImage: '/assets/img/hero.webp',
+              siteName: '具身智能实验室',
+            },
+          }),
+        });
+        const syncRes = await API.request('/homepage/insights/sync', { method: 'POST', body: '{}' });
+        return { achCount: achRes.achievements.length, syncAdded: syncRes.added, feedCount: syncRes.feedCount };
+      }, `http://127.0.0.1:${rssPort}/feed.xml`);
+      assert.equal(adminRes.achCount, 1);
+      assert.equal(adminRes.feedCount, 1);
+      assert.equal(adminRes.syncAdded, 1);
+
+      // Verify SEO/Share HTML headers, sitemap, robots, RSS
+      const [homeHtml, robotsTxt, sitemapXml, rssXml, insApi] = await Promise.all([
+        fetch(BASE_URL).then((r) => r.text()),
+        fetch(`${BASE_URL}/robots.txt`).then((r) => r.text()),
+        fetch(`${BASE_URL}/sitemap.xml`).then((r) => r.text()),
+        fetch(`${BASE_URL}/rss.xml`).then((r) => r.text()),
+        fetch(`${BASE_URL}/api/homepage/insights`).then((r) => r.json()),
+      ]);
+      assert.match(homeHtml, /<title>具身智能实验室 · 学术与热点专线<\/title>/);
+      assert.match(homeHtml, /property="og:site_name" content="具身智能实验室"/);
+      assert.match(homeHtml, /name="twitter:card" content="summary_large_image"/);
+      assert.match(homeHtml, /application\/ld\+json/);
+      assert.match(robotsTxt, /Sitemap: .*\/sitemap\.xml/);
+      assert.match(sitemapXml, /<urlset[\s\S]*\/rss\.xml/);
+      assert.match(rssXml, /具身智能 VLA 模型端侧部署新进展/);
+      assert.ok(insApi.data.news.some((n) => n.title.includes('VLA 模型端侧部署新进展')));
+
+      // Verify interactive broadcast player, filter, search, reader modal & deep link
+      const vCtx = await createTrackedContext();
+      const vp = await vCtx.newPage();
+      await vp.goto(BASE_URL, { waitUntil: 'networkidle' });
+      await vp.locator('#insights').scrollIntoViewIfNeeded();
+      await vp.waitForFunction(() => document.querySelectorAll('#insGrid .ins-card').length >= 2);
+      const beforeTitle = await vp.locator('#insTickerTitle').textContent();
+      await vp.locator('#insNext').click();
+      await vp.waitForTimeout(200);
+      const afterTitle = await vp.locator('#insTickerTitle').textContent();
+      assert.notEqual(beforeTitle, afterTitle);
+      await vp.locator('#insSearch').fill('SLAM');
+      assert.equal(await vp.locator('#insGrid .ins-card').count(), 1);
+      await vp.locator('#insGrid [data-ins-open]').first().click();
+      await vp.waitForSelector('#insightReader[open]');
+      assert.match(await vp.locator('#insReaderTitle').textContent(), /SLAM/);
+      await vp.locator('#insReaderClose').click();
+      assert.equal(await vp.locator('#insightReader[open]').count(), 0);
+      await vp.screenshot({ path: path.join(ROOT, 'test-results/home-insights.png') });
+
+      // Deep link directly opens the article reader modal (same-document hashchange + fresh navigation)
+      await vp.goto(`${BASE_URL}/#insight=ach-e2e-paper`, { waitUntil: 'networkidle' });
+      await vp.waitForSelector('#insightReader[open]');
+      assert.match(await vp.locator('#insReaderTitle').textContent(), /轻量级双目 SLAM/);
+      await vCtx.close();
+
+      // Verify DeepSeek reserved API interfaces (status, fallback, mock DeepSeek /chat/completions test/save/brief/summarize/restore)
+      const mockLlmServer = http.createServer(async (req, res) => {
+        if (req.url === '/chat/completions' && req.method === 'POST') {
+          let raw = '';
+          for await (const ch of req) raw += ch;
+          const body = JSON.parse(raw || '{}');
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              id: 'cmpl-mock',
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: `DeepSeek(${body.model}) 速读提炼：端侧 VLA 推理压低至 18ms，双目 SLAM 实现 60Hz 闭环避障。`,
+                  },
+                },
+              ],
+            }),
+          );
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+      await new Promise((resolve) => mockLlmServer.listen(0, '127.0.0.1', resolve));
+      const llmPort = mockLlmServer.address().port;
+      try {
+        const llmChecks = await page.evaluate(async (mockBase) => {
+          const st0 = await API.request('/llm/status');
+          const fbBrief = await API.request('/homepage/insights/ai-brief', { method: 'POST', body: '{}' });
+          const prov0 = await API.request('/agent/provider');
+          const testOk = await API.request('/agent/provider', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'test', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-test-key' }),
+          });
+          const saved = await API.request('/agent/provider', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'save', revision: prov0.revision, baseUrl: mockBase, model: 'deepseek-chat', apiKey: 'sk-test-key' }),
+          });
+          const aiBrief = await API.request('/homepage/insights/ai-brief', { method: 'POST', body: JSON.stringify({ publish: true }) });
+          const aiSum = await API.request('/homepage/insights/ai-summarize', {
+            method: 'POST',
+            body: JSON.stringify({ title: '测试论文', source: 'arXiv', summary: '原始摘要' }),
+          });
+          await API.request('/agent/provider', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'restore', revision: saved.revision }),
+          });
+          return {
+            hasCaps: Array.isArray(st0.capabilities) && st0.capabilities.includes('insights.brief'),
+            fbMode: fbBrief.mode,
+            testOk: Boolean(testOk.ok),
+            savedKeySet: Boolean(saved.keySet),
+            aiBriefMode: aiBrief.mode,
+            aiBriefPublished: Boolean(aiBrief.publishedId),
+            aiSumMode: aiSum.mode,
+            aiSumHasText: aiSum.summary.includes('DeepSeek(deepseek-chat)'),
+          };
+        }, `http://127.0.0.1:${llmPort}`);
+        assert.deepEqual(llmChecks, {
+          hasCaps: true,
+          fbMode: 'fallback',
+          testOk: true,
+          savedKeySet: true,
+          aiBriefMode: 'llm',
+          aiBriefPublished: true,
+          aiSumMode: 'llm',
+          aiSumHasText: true,
+        });
+      } finally {
+        mockLlmServer.close();
+      }
+
+      // Verify mobile layout with new insights section has zero horizontal overflow
+      const mvCtx = await createTrackedContext({ width: 390, height: 844 });
+      const mvp = await mvCtx.newPage();
+      await mvp.goto(BASE_URL, { waitUntil: 'networkidle' });
+      await mvp.locator('#insights').scrollIntoViewIfNeeded();
+      assert.ok(await mvp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await mvCtx.close();
+    } finally {
+      rssServer.close();
+    }
   });
 
   // ── 12. Mobile Login Layout Check ─────────────────────────────────────

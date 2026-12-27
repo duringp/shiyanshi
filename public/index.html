@@ -72,6 +72,7 @@
       <a href="#top">首页</a>
       <a href="#demo">作品展示</a>
       <a href="#research">技术方向</a>
+      <a href="#insights">学术前沿</a>
       <a href="#bench">行业前景</a>
       <a href="#join">加入我们</a>
     </nav>
@@ -87,6 +88,7 @@
       <a href="#top">首页 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#demo">作品展示 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#research">技术方向 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a href="#insights">学术前沿 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#bench">行业前景 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       <a href="#join">加入我们 <svg viewBox="0 0 20 20" fill="none"><path d="M8 5L13 10L8 15" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
@@ -326,6 +328,95 @@
   </div>
 </section>
 
+<!-- ═══════════ 学术成果与行业前沿（实时热点播报 + 速读专栏） ═══════════ -->
+<section id="insights" class="insights-section">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div>
+        <h2 data-hp="insights.title">学术成果与行业前沿</h2>
+        <p data-hp="insights.subtitle">实时播报具身智能、机器人与边缘计算行业热点，沉淀实验室论文、开源与竞赛成果，点击即可速读与分享。</p>
+      </div>
+      <div class="insights-tools">
+        <button type="button" class="ins-tool-btn" id="insRefresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/></svg>
+          <span>刷新热点</span>
+        </button>
+        <button type="button" class="ins-tool-btn" id="insSharePage">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+          <span>分享本页</span>
+        </button>
+        <a class="ins-tool-btn" href="/rss.xml" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>
+          <span>RSS</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- 实时热点播报条 -->
+    <div class="ins-ticker reveal" id="insTicker" role="region" aria-label="行业热点实时播报">
+      <div class="ins-ticker-live">
+        <span class="ins-live-dot" aria-hidden="true"></span>
+        <span>实时播报</span>
+        <span class="ins-sync-meta" id="insSyncMeta">随时速读</span>
+      </div>
+      <button type="button" class="ins-ticker-main" id="insTickerBtn">
+        <span class="ins-badge" id="insTickerTag">学术前沿</span>
+        <span class="ins-ticker-title" id="insTickerTitle">正在同步具身智能行业热点与实验室成果…</span>
+        <span class="ins-ticker-meta" id="insTickerMeta"></span>
+      </button>
+      <div class="ins-ticker-ctrl">
+        <span class="ins-ticker-count" id="insTickerCount" aria-live="polite">01 / 01</span>
+        <button type="button" class="ins-icon-btn" id="insPrev" aria-label="上一条热点">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="ins-icon-btn" id="insPlayToggle" aria-label="暂停自动轮播" aria-pressed="true">
+          <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+          <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7V5z"/></svg>
+        </button>
+        <button type="button" class="ins-icon-btn" id="insNext" aria-label="下一条热点">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="ins-read-pill" id="insTickerRead">速读</button>
+      </div>
+      <div class="ins-progress" aria-hidden="true"><span id="insProgress"></span></div>
+    </div>
+
+    <!-- 分类筛选与即时搜索 -->
+    <div class="ins-toolbar reveal">
+      <div class="ins-tabs" id="insTabs" role="tablist" aria-label="资讯与成果分类">
+        <button type="button" class="ins-tab active" role="tab" aria-selected="true" data-ins-tab="all">全部 <span class="ins-tab-num"></span></button>
+        <button type="button" class="ins-tab" role="tab" aria-selected="false" data-ins-tab="news">行业实时热点 <span class="ins-tab-num"></span></button>
+        <button type="button" class="ins-tab" role="tab" aria-selected="false" data-ins-tab="paper">学术论文 <span class="ins-tab-num"></span></button>
+        <button type="button" class="ins-tab" role="tab" aria-selected="false" data-ins-tab="opensource">开源与专利 <span class="ins-tab-num"></span></button>
+        <button type="button" class="ins-tab" role="tab" aria-selected="false" data-ins-tab="award">竞赛与深度 <span class="ins-tab-num"></span></button>
+      </div>
+      <label class="ins-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="insSearch" type="search" placeholder="筛选标题、来源或关键词…" autocomplete="off" aria-label="筛选学术成果与行业热点">
+      </label>
+    </div>
+
+    <!-- 主聚焦阅读卡 -->
+    <article class="ins-spotlight reveal" id="insSpotlight" hidden></article>
+
+    <!-- 速读卡片流 -->
+    <div class="ins-grid" id="insGrid">
+      <article class="ins-card reveal">
+        <div class="ins-card-top">
+          <span class="ins-badge ins-k-award">竞赛荣誉</span>
+          <span class="ins-card-source">湖南省大学生物联网应用创新设计竞赛</span>
+          <time class="ins-card-date">2026-09</time>
+        </div>
+        <h3>第十届湖南省大学生物联网应用创新设计竞赛 · 技能赛双项省级一等奖</h3>
+        <p>实验室两支参赛队伍围绕多传感器采集、低功耗通信与边缘侧实时联动完成全链路工程落地，斩获两项省级一等奖。</p>
+      </article>
+    </div>
+    <div class="ins-more-wrap" id="insMoreWrap" hidden>
+      <button type="button" class="ins-more-btn" id="insMoreBtn">展开更多资讯</button>
+    </div>
+  </div>
+</section>
+
 <!-- ═══════════ 最新动态 ═══════════ -->
 <section id="news">
   <div class="container">
@@ -444,9 +535,11 @@
         <div class="footer-col">
           <div class="col-title">了解更多</div>
           <div class="col-links">
+            <a href="#insights">学术前沿</a>
             <a href="#bench">行业前景</a>
             <a href="#news">最新动态</a>
             <a href="#join">加入我们</a>
+            <a href="/rss.xml" target="_blank" rel="noopener">RSS 订阅</a>
             <a href="/login/">管理系统</a>
           </div>
         </div>
@@ -474,6 +567,41 @@
   </div>
   <p id="filmError" role="alert" hidden>短片加载失败，<a target="_blank" rel="noopener">直接打开视频</a></p>
   <button class="lb-close" aria-label="关闭">&times;</button>
+</dialog>
+
+<!-- 学术成果与行业热点速读弹窗 -->
+<dialog id="insightReader" class="ins-reader" role="dialog" aria-modal="true" aria-labelledby="insReaderTitle">
+  <div class="ins-reader-shell">
+    <div class="ins-reader-head">
+      <div class="ins-reader-head-meta">
+        <span class="ins-badge" id="insReaderKind">行业热点</span>
+        <span class="ins-reader-source" id="insReaderSource"></span>
+        <span class="ins-reader-pos" id="insReaderPos"></span>
+      </div>
+      <div class="ins-reader-nav">
+        <button type="button" class="ins-icon-btn" id="insReaderPrev" aria-label="上一篇">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+        <button type="button" class="ins-icon-btn" id="insReaderNext" aria-label="下一篇">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="ins-icon-btn ins-reader-close" id="insReaderClose" aria-label="关闭阅读窗口">&times;</button>
+      </div>
+    </div>
+    <div class="ins-reader-body">
+      <h3 id="insReaderTitle"></h3>
+      <div class="ins-reader-sub" id="insReaderSub"></div>
+      <div class="ins-reader-content" id="insReaderContent"></div>
+      <div class="ins-reader-tags" id="insReaderTags"></div>
+    </div>
+    <div class="ins-reader-foot">
+      <div class="ins-reader-hint">键盘 ← / → 切换阅读，Esc 关闭</div>
+      <div class="ins-reader-actions">
+        <button type="button" class="ins-tool-btn" id="insReaderShare">复制分享卡片</button>
+        <a class="ins-primary-btn" id="insReaderLink" target="_blank" rel="noopener noreferrer" hidden>阅读原文 ↗</a>
+      </div>
+    </div>
+  </div>
 </dialog>
 
 <script src="/assets/site-opt-15945ed7f994.js"></script>

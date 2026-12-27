@@ -239,10 +239,11 @@ async function deepSeekConfig(){
   const label=config.keyNeedsReplacement?'密钥无法读取，请输入新密钥。':config.keySet
     ?`密钥已配置，来源为${config.keySource==='web'?'网页设置':'服务器环境变量'}。`:'当前尚未配置 API 密钥。';
   const bases=config.allowedBaseUrls.map(url=>[url,url]);
-  modal('DeepSeek 配置',`<p class="muted">智能体助手和 AI 需求简报共用这份设置。保存后，下次请求使用新配置。</p>
+  const models=(config.recommendedModels||['deepseek-chat','deepseek-reasoner']).map(m=>`<option value="${esc(m)}">`).join('');
+  modal('DeepSeek 配置',`<p class="muted">智能体助手、AI 需求简报与官网行业热点快报共用这份 DeepSeek 配置。保存后立即生效（密钥加密存入服务器 SQLite）。</p>
     <div class="field"><label for="deepseek-base">API 地址</label><select id="deepseek-base" name="baseUrl">${options(bases,config.baseUrl)}</select></div>
-    <div class="field"><label for="deepseek-model">模型名称</label><input id="deepseek-model" name="model" value="${esc(config.model)}" maxlength="128" required></div>
-    <div class="field"><label for="deepseek-key">API 密钥</label><input id="deepseek-key" name="apiKey" type="password" autocomplete="new-password" maxlength="128" placeholder="${config.keySet?'留空保留当前密钥':'输入新密钥'}" aria-describedby="deepseek-key-status">
+    <div class="field"><label for="deepseek-model">模型名称</label><input id="deepseek-model" name="model" list="deepseek-models" value="${esc(config.model)}" maxlength="128" required><datalist id="deepseek-models">${models}</datalist><small class="muted">推荐：deepseek-chat（V3 通用对话/速读）或 deepseek-reasoner（R1 深度推理）</small></div>
+    <div class="field"><label for="deepseek-key">API 密钥</label><input id="deepseek-key" name="apiKey" type="password" autocomplete="new-password" maxlength="128" placeholder="${config.keySet?'留空保留当前密钥':'输入你的 sk-... DeepSeek API Key'}" aria-describedby="deepseek-key-status">
     <small id="deepseek-key-status" class="muted">${label}</small></div>
     <input type="hidden" name="revision" value="${config.revision}"><div id="deepseek-test-status" role="status"></div>`,
     '保存配置',async values=>{const data=await providerRequest(providerPayload(values,'save'));providerSaved(data,'DeepSeek 配置已保存');},

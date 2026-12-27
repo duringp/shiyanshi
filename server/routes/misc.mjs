@@ -29,42 +29,136 @@ function buildCsv(rows, columns) {
   return '\ufeff' + [header, ...body].join('\r\n');
 }
 
-export async function refreshRssNewsIfConfigured() {
-  if (!NEWS_RSS_URLS.length) return;
+function decodeXmlEntities(text) {
+  return String(text || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&amp;/gi, '&')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function collectConfiguredFeeds(overrideFeeds = null) {
+  const feeds = [];
+  const seen = new Set();
+  const pushFeed = (url, name = '', category = '行业热点') => {
+    const cleanUrl = String(url || '').trim();
+    if (!/^https?:\/\//i.test(cleanUrl) || seen.has(cleanUrl)) return;
+    seen.add(cleanUrl);
+    let fallbackHost = 'RSS';
+    try { fallbackHost = new URL(cleanUrl).hostname.replace(/^www\./, ''); } catch { /* ignore */ }
+    feeds.push({
+      url: cleanUrl,
+      name: String(name || fallbackHost).trim().slice(0, 40),
+      category: String(category || '行业热点').trim().slice(0, 24),
+    });
+  };
+  if (Array.isArray(overrideFeeds)) {
+    for (const f of overrideFeeds) {
+      if (f && f.enabled !== false) pushFeed(f.url, f.name, f.category);
+    }
+  } else {
+    for (const u of NEWS_RSS_URLS) pushFeed(u, '', '行业热点');
+    const hp = getKv('homepage_data', {});
+    for (const f of hp?.insightsConfig?.feeds || []) {
+      if (f && f.enabled) pushFeed(f.url, f.name, f.category);
+    }
+  }
+  return feeds;
+}
+
+export async function refreshRssNewsIfConfigured({ feeds: overrideFeeds = null } = {}) {
+  const feeds = collectConfiguredFeeds(overrideFeeds);
+  const syncedAt = nowIso();
+  if (!feeds.length) return { added: 0, checked: 0, feedCount: 0, errors: [], syncedAt };
   const db = getDb();
-  for (const feedUrl of NEWS_RSS_URLS) {
+  let added = 0;
+  let checked = 0;
+  const errors = [];
+
+  for (const feed of feeds) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 10000);
-      const r = await fetch(feedUrl, { signal: ctrl.signal });
+      const r = await fetch(feed.url, {
+        signal: ctrl.signal,
+        headers: {
+          'User-Agent': 'EmbodiedAILabBot/1.0 (+RSS Reader)',
+          Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5',
+        },
+      });
       clearTimeout(t);
-      if (!r.ok) continue;
+      if (!r.ok) {
+        errors.push(`${feed.name}: HTTP ${r.status}`);
+        continue;
+      }
       const xml = await r.text();
-      const itemRegex = /<(?:item|entry)[\s>]([\s\S]*?)<\/(?:item|entry)>/gi;
+      const itemRegex = /<(?:item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/(?:item|entry)>/gi;
       let match;
-      let count = 0;
-      while ((match = itemRegex.exec(xml)) && count < 10) {
+      let perFeed = 0;
+      while ((match = itemRegex.exec(xml)) && perFeed < 12) {
         const block = match[1];
         const pick = (tag) => {
-          const m = new RegExp(`<${tag}[^>]*>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`, 'i').exec(block);
-          return m ? m[1].replace(/<[^>]+>/g, '').trim() : '';
+          const m = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i').exec(block);
+          return m ? decodeXmlEntities(m[1]) : '';
         };
-        const title = pick('title').slice(0, 80);
-        const link = pick('link') || /<link[^>]+href="([^"]+)"/i.exec(block)?.[1] || '';
-        const summary = (pick('description') || pick('summary')).slice(0, 400);
-        const pubRaw = pick('pubDate') || pick('published') || pick('updated');
-        const publishedAt = pubRaw && Number.isFinite(Date.parse(pubRaw)) ? new Date(pubRaw).toISOString() : nowIso();
+        const title = pick('title').slice(0, 120);
+        const atomLink =
+          /<link[^>]+rel=["']alternate["'][^>]+href=["']([^"']+)["']/i.exec(block)?.[1] ||
+          /<link[^>]+href=["']([^"']+)["']/i.exec(block)?.[1] ||
+          '';
+        const rawLink = pick('link') || decodeXmlEntities(atomLink);
+        const link = /^https?:\/\//i.test(rawLink) ? rawLink.slice(0, 500) : '';
+        const summary = (pick('description') || pick('summary') || pick('content:encoded') || pick('content')).slice(0, 600);
+        const pubRaw = pick('pubDate') || pick('published') || pick('updated') || pick('dc:date');
+        const publishedAt = pubRaw && Number.isFinite(Date.parse(pubRaw)) ? new Date(pubRaw).toISOString() : syncedAt;
+        const tagList = [];
+        for (const cm of block.matchAll(/<category(?:[^>]*term=["']([^"']+)["'][^>]*)?\/?>(?:([\s\S]*?)<\/category>)?/gi)) {
+          const val = decodeXmlEntities(cm[1] || cm[2] || '').slice(0, 24);
+          if (val && !tagList.includes(val) && tagList.length < 4) tagList.push(val);
+        }
         if (!title) continue;
-        const exists = db.prepare('SELECT 1 FROM news WHERE title = ? LIMIT 1').get(title);
+        checked++;
+        const exists = link
+          ? db.prepare('SELECT 1 FROM news WHERE title = ? OR url = ? LIMIT 1').get(title, link)
+          : db.prepare('SELECT 1 FROM news WHERE title = ? LIMIT 1').get(title);
         if (!exists) {
           db.prepare(
-            "INSERT INTO news (id, title, source, url, summary, fetch_source, published_at, created) VALUES (?, ?, ?, ?, ?, 'rss', ?, ?)",
-          ).run(uid('NEWS'), title, new URL(feedUrl).hostname, link, summary, publishedAt, nowIso());
-          count++;
+            "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, 'rss', ?, ?, 0, 1, ?, ?)",
+          ).run(
+            uid('NEWS'),
+            title,
+            feed.name,
+            link,
+            summary,
+            feed.category || '行业热点',
+            JSON.stringify(tagList),
+            publishedAt,
+            syncedAt,
+          );
+          added++;
         }
+        perFeed++;
       }
-    } catch { /* RSS failure is non-fatal */ }
+    } catch (err) {
+      errors.push(`${feed.name}: ${err?.name === 'AbortError' ? '连接超时' : err?.message || '抓取失败'}`);
+    }
   }
+  setKv('news_last_sync', { syncedAt, added, checked, feedCount: feeds.length, errors: errors.slice(0, 5) });
+  return { added, checked, feedCount: feeds.length, errors, syncedAt };
 }
 
 export async function handleMiscRoutes(req, res, url, path) {
@@ -501,7 +595,7 @@ export async function handleMiscRoutes(req, res, url, path) {
   if (path === '/news' && req.method === 'GET') {
     const user = requireUser(req);
     requirePerm(user, 'page:news', '没有查看动态权限');
-    const rows = db.prepare('SELECT * FROM news ORDER BY published_at DESC, created DESC LIMIT 100').all();
+    const rows = db.prepare('SELECT * FROM news ORDER BY pinned DESC, published_at DESC, created DESC LIMIT 100').all();
     return ok(
       res,
       rows.map((n) => ({
@@ -510,6 +604,10 @@ export async function handleMiscRoutes(req, res, url, path) {
         source: n.source,
         url: n.url,
         summary: n.summary,
+        category: n.category || '行业热点',
+        tags: parseJsonSafe(n.tags, []),
+        pinned: Boolean(n.pinned),
+        showOnHome: n.show_on_home !== 0,
         publishedAt: n.published_at,
         fetchSource: n.fetch_source,
       })),
@@ -521,17 +619,39 @@ export async function handleMiscRoutes(req, res, url, path) {
     requirePerm(user, 'action:news.manage', '没有发布动态权限');
     const body = await readJsonBody(req);
     const title = String(body.title || '').trim();
-    if (!title || title.length > 80) throw new HttpError(400, '标题须为 1–80 字');
+    if (!title || title.length > 120) throw new HttpError(400, '标题须为 1–120 字');
     const link = String(body.url || '').trim();
     if (link && !/^https?:\/\//i.test(link)) throw new HttpError(400, '原文链接须以 http:// 或 https:// 开头');
     const id = uid('NEWS');
     const now = nowIso();
     const publishedAt = body.publishedAt && Number.isFinite(Date.parse(body.publishedAt)) ? new Date(body.publishedAt).toISOString() : now;
+    const category = String(body.category || '行业热点').trim().slice(0, 24) || '行业热点';
+    const rawTags = Array.isArray(body.tags)
+      ? body.tags
+      : String(body.tags || '').split(/[,，、\s]+/);
+    const tags = [...new Set(rawTags.map((s) => String(s || '').trim().slice(0, 20)).filter(Boolean))].slice(0, 5);
+    const pinned = body.pinned ? 1 : 0;
+    const showOnHome = body.showOnHome === false ? 0 : 1;
     db.prepare(
-      "INSERT INTO news (id, title, source, url, summary, fetch_source, published_at, created) VALUES (?, ?, ?, ?, ?, 'manual', ?, ?)",
-    ).run(id, title, String(body.source || '').trim().slice(0, 40), link, String(body.summary || '').trim().slice(0, 2000), publishedAt, now);
+      "INSERT INTO news (id, title, source, url, summary, fetch_source, category, tags, pinned, show_on_home, published_at, created) VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?)",
+    ).run(id, title, String(body.source || '').trim().slice(0, 40), link, String(body.summary || '').trim().slice(0, 2000), category, JSON.stringify(tags), pinned, showOnHome, publishedAt, now);
     recordAudit(user.name, `发布实时动态「${title}」`, user.id);
     return ok(res, { id });
+  }
+
+  if (path === '/llm/status' && req.method === 'GET') {
+    requireUser(req);
+    return ok(res, getProviderPublic());
+  }
+
+  if (path === '/news/sync' && req.method === 'POST') {
+    const user = requireUser(req);
+    if (!user.can('action:news.manage') && !user.can('action:homepage.edit')) {
+      throw new HttpError(403, '没有同步行业热点源权限');
+    }
+    const result = await refreshRssNewsIfConfigured();
+    recordAudit(user.name, `手动同步行业热点源（新增 ${result.added} 条）`, user.id);
+    return ok(res, result);
   }
 
   const newsDel = /^\/news\/([^/]+)\/delete$/.exec(path);

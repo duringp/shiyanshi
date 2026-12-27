@@ -652,9 +652,554 @@
     else frame.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
   }
 
+  // ═══ 学术成果与行业前沿（实时热点播报 + 速读阅读器 + 分享） ═══
+  const INS_KIND_LABEL = {
+    news: '行业热点',
+    paper: '学术论文',
+    patent: '发明专利',
+    opensource: '开源项目',
+    award: '竞赛荣誉',
+    hotspot: '行业深度',
+  };
+  let insAll = [];
+  let insFiltered = [];
+  let insConfig = { autoPlay: true, intervalSec: 6, maxNews: 12, lastSync: '', activeFeedCount: 0 };
+  let insTab = 'all';
+  let insQuery = '';
+  let insIndex = 0;
+  let insLimit = 6;
+  let insPlaying = !motion.matches;
+  let insHoverPause = false;
+  let insTimer = null;
+  let insReaderCur = -1;
+  let insShareMeta = { title: document.title, description: '' };
+
+  function fmtShortDate(raw) {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    if (/^\d{4}-\d{2}$/.test(s)) return s;
+    const ms = Date.parse(s);
+    if (!Number.isFinite(ms)) return s.slice(0, 10);
+    const diffMin = Math.round((Date.now() - ms) / 60000);
+    if (diffMin >= 0 && diffMin < 60) return (diffMin || 1) + ' 分钟前';
+    if (diffMin >= 60 && diffMin < 1440) return Math.floor(diffMin / 60) + ' 小时前';
+    if (diffMin >= 1440 && diffMin < 7 * 1440) return Math.floor(diffMin / 1440) + ' 天前';
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function estimateReadMin(text) {
+    const len = String(text || '').trim().length;
+    return Math.max(1, Math.ceil(len / 320));
+  }
+
+  function safeHref(url) {
+    const u = String(url || '').trim();
+    return /^https?:\/\//i.test(u) || u.startsWith('/') ? u : '';
+  }
+
+  async function copyOrShare({ title, text, url }) {
+    const shareUrl = url || location.href;
+    const shareText = (title ? '【' + title + '】\n' : '') + (text ? text.slice(0, 140) + '\n' : '') + shareUrl;
+    if (navigator.share && /Mobile|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try {
+        await navigator.share({ title: title || document.title, text: text || title, url: shareUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+        showToast('已复制分享摘要与直达链接');
+        return;
+      }
+    } catch { /* fallback below */ }
+    const ta = document.createElement('textarea');
+    ta.value = shareText;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('已复制分享摘要与直达链接');
+    } catch {
+      showToast('请手动复制当前网址分享');
+    }
+    ta.remove();
+  }
+
+  function itemShareUrl(item) {
+    return location.origin + location.pathname + '#insight=' + encodeURIComponent(item.id);
+  }
+
+  function normalizeInsightItems(payload) {
+    const out = [];
+    const newsList = Array.isArray(payload?.news) ? payload.news : [];
+    const achList = Array.isArray(payload?.achievements) ? payload.achievements : [];
+    newsList.forEach(function (n) {
+      if (!n || !n.title) return;
+      out.push({
+        id: String(n.id),
+        kind: 'news',
+        badge: n.category || '行业热点',
+        title: String(n.title),
+        source: String(n.source || (n.fetchSource === 'rss' ? '行业源' : '实时快讯')),
+        authors: '',
+        venue: String(n.source || ''),
+        dateRaw: String(n.publishedAt || ''),
+        dateLabel: fmtShortDate(n.publishedAt),
+        summary: String(n.summary || ''),
+        url: safeHref(n.url),
+        tags: Array.isArray(n.tags) ? n.tags : [],
+        featured: Boolean(n.pinned),
+      });
+    });
+    achList.forEach(function (a) {
+      if (!a || !a.title) return;
+      const k = INS_KIND_LABEL[a.kind] ? a.kind : 'paper';
+      out.push({
+        id: String(a.id),
+        kind: k,
+        badge: INS_KIND_LABEL[k],
+        title: String(a.title),
+        source: String(a.venue || INS_KIND_LABEL[k]),
+        authors: String(a.authors || ''),
+        venue: String(a.venue || ''),
+        dateRaw: String(a.date || ''),
+        dateLabel: fmtShortDate(a.date),
+        summary: String(a.summary || ''),
+        url: safeHref(a.url),
+        tags: Array.isArray(a.tags) ? a.tags : [],
+        featured: Boolean(a.featured),
+      });
+    });
+    return out;
+  }
+
+  function matchInsTab(item, tab) {
+    if (tab === 'all') return true;
+    if (tab === 'news') return item.kind === 'news' || item.kind === 'hotspot';
+    if (tab === 'paper') return item.kind === 'paper';
+    if (tab === 'opensource') return item.kind === 'opensource' || item.kind === 'patent';
+    if (tab === 'award') return item.kind === 'award' || item.kind === 'hotspot';
+    return true;
+  }
+
+  function getInsPool() {
+    const q = insQuery.trim().toLowerCase();
+    return insAll.filter(function (it) {
+      if (!matchInsTab(it, insTab)) return false;
+      if (!q) return true;
+      const hay = (it.title + ' ' + it.source + ' ' + it.authors + ' ' + it.summary + ' ' + it.tags.join(' ')).toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function restartInsTimer() {
+    clearInterval(insTimer);
+    insTimer = null;
+    const ticker = document.getElementById('insTicker');
+    const toggle = document.getElementById('insPlayToggle');
+    const bar = document.getElementById('insProgress');
+    const reader = document.getElementById('insightReader');
+    const active = insPlaying && !insHoverPause && !document.hidden && !(reader && reader.open) && insFiltered.length > 1;
+    if (ticker) ticker.classList.toggle('is-paused', !insPlaying);
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(insPlaying));
+      toggle.setAttribute('aria-label', insPlaying ? '暂停自动轮播' : '开始自动轮播');
+    }
+    if (bar) {
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      if (active && !motion.matches) {
+        void bar.offsetWidth;
+        bar.style.transition = 'width ' + insConfig.intervalSec + 's linear';
+        bar.style.width = '100%';
+      }
+    }
+    if (active) {
+      insTimer = setInterval(function () {
+        stepInsight(1, true);
+      }, insConfig.intervalSec * 1000);
+    }
+  }
+
+  function paintTickerAndSpotlight(animate) {
+    const titleEl = document.getElementById('insTickerTitle');
+    const tagEl = document.getElementById('insTickerTag');
+    const metaEl = document.getElementById('insTickerMeta');
+    const countEl = document.getElementById('insTickerCount');
+    const syncEl = document.getElementById('insSyncMeta');
+    const spotEl = document.getElementById('insSpotlight');
+    if (syncEl) {
+      syncEl.textContent = insConfig.lastSync
+        ? '同步于 ' + fmtShortDate(insConfig.lastSync)
+        : (insAll.some(x => x.kind === 'news') ? '已接入实时资讯' : '专栏速读模式');
+    }
+    if (!insFiltered.length) {
+      if (tagEl) { tagEl.textContent = '暂无匹配'; tagEl.className = 'ins-badge'; }
+      if (titleEl) titleEl.textContent = insQuery ? '未找到与“' + insQuery + '”相关的资讯或成果' : '当前分类暂无条目，可切换分类或刷新热点';
+      if (metaEl) metaEl.textContent = '';
+      if (countEl) countEl.textContent = '00 / 00';
+      if (spotEl) spotEl.hidden = true;
+      restartInsTimer();
+      return;
+    }
+    insIndex = ((insIndex % insFiltered.length) + insFiltered.length) % insFiltered.length;
+    const cur = insFiltered[insIndex];
+    if (tagEl) {
+      tagEl.textContent = cur.badge;
+      tagEl.className = 'ins-badge ins-k-' + cur.kind;
+    }
+    if (titleEl) {
+      if (animate && !motion.matches) {
+        titleEl.classList.add('is-swap');
+        setTimeout(function () {
+          titleEl.textContent = cur.title;
+          titleEl.classList.remove('is-swap');
+        }, 120);
+      } else {
+        titleEl.textContent = cur.title;
+      }
+    }
+    if (metaEl) metaEl.textContent = [cur.source, cur.dateLabel].filter(Boolean).join(' · ');
+    if (countEl) {
+      const pad = n => String(n).padStart(2, '0');
+      countEl.textContent = pad(insIndex + 1) + ' / ' + pad(insFiltered.length);
+    }
+    if (spotEl) {
+      spotEl.hidden = false;
+      const tagsHtml = (cur.tags || []).slice(0, 5).map(t => '<span class="ins-tag">' + esc(t) + '</span>').join('');
+      const readMin = estimateReadMin(cur.summary || cur.title);
+      spotEl.innerHTML =
+        '<div class="ins-spot-main">' +
+          '<div class="ins-spot-meta">' +
+            '<span class="ins-badge ins-k-' + esc(cur.kind) + '">' + esc(cur.badge) + '</span>' +
+            '<span>' + esc(cur.source) + '</span>' +
+            (cur.dateLabel ? '<span>' + esc(cur.dateLabel) + '</span>' : '') +
+            '<span>约 ' + readMin + ' 分钟速读</span>' +
+          '</div>' +
+          '<h3>' + esc(cur.title) + '</h3>' +
+          '<p>' + esc(cur.summary || '点击下方按钮查看详情或跳转原文链接。') + '</p>' +
+        '</div>' +
+        '<div class="ins-spot-side">' +
+          '<div class="ins-spot-info">' +
+            (cur.authors ? '<div><strong>作者 / 团队：</strong>' + esc(cur.authors) + '</div>' : '') +
+            (cur.venue ? '<div><strong>来源 / 载体：</strong>' + esc(cur.venue) + '</div>' : '') +
+            (tagsHtml ? '<div class="ins-tags">' + tagsHtml + '</div>' : '') +
+          '</div>' +
+          '<div class="ins-spot-actions">' +
+            '<button type="button" class="ins-primary-btn" data-ins-open="' + esc(cur.id) + '">展开全文速读</button>' +
+            (cur.url ? '<a class="ins-tool-btn" href="' + esc(cur.url) + '" target="_blank" rel="noopener noreferrer">查看原文 ↗</a>' : '') +
+            '<button type="button" class="ins-tool-btn" data-ins-share="' + esc(cur.id) + '">分享</button>' +
+          '</div>' +
+        '</div>';
+    }
+    document.querySelectorAll('#insGrid .ins-card').forEach(function (card) {
+      card.classList.toggle('is-active', card.dataset.insId === cur.id);
+    });
+    restartInsTimer();
+  }
+
+  function paintInsightsGrid() {
+    const grid = document.getElementById('insGrid');
+    const moreWrap = document.getElementById('insMoreWrap');
+    const moreBtn = document.getElementById('insMoreBtn');
+    const tabsHost = document.getElementById('insTabs');
+    if (tabsHost) {
+      tabsHost.querySelectorAll('[data-ins-tab]').forEach(function (btn) {
+        const key = btn.dataset.insTab;
+        const on = key === insTab;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', String(on));
+        const num = btn.querySelector('.ins-tab-num');
+        if (num) num.textContent = String(insAll.filter(it => matchInsTab(it, key)).length);
+      });
+    }
+    insFiltered = getInsPool();
+    if (insIndex >= insFiltered.length) insIndex = 0;
+    if (!grid) return;
+    if (!insFiltered.length) {
+      grid.innerHTML =
+        '<div class="ins-empty">' +
+          '<strong>' + (insQuery ? '没有匹配的成果或热点' : '该分类下暂时没有内容') + '</strong>' +
+          '<p>' + (insQuery ? '换一个关键词，或清空筛选查看全部行业前沿与成果。' : '管理员可在「主页管理 → 学术与热点」或「实时动态」中录入和同步 RSS 行业资讯。') + '</p>' +
+          (insQuery || insTab !== 'all' ? '<button type="button" class="ins-tool-btn" id="insClearFilter">查看全部</button>' : '') +
+        '</div>';
+      if (moreWrap) moreWrap.hidden = true;
+      paintTickerAndSpotlight(false);
+      return;
+    }
+    const visibleList = insFiltered.slice(0, insLimit);
+    const activeId = insFiltered[insIndex]?.id;
+    grid.innerHTML = visibleList.map(function (it) {
+      const tags = (it.tags || []).slice(0, 3).map(t => '<span class="ins-tag">' + esc(t) + '</span>').join('');
+      return (
+        '<article class="ins-card' + (it.id === activeId ? ' is-active' : '') + '" data-ins-id="' + esc(it.id) + '">' +
+          '<div class="ins-card-top">' +
+            '<span class="ins-badge ins-k-' + esc(it.kind) + '">' + esc(it.badge) + '</span>' +
+            '<span class="ins-card-source" title="' + esc(it.source) + '">' + esc(it.source) + '</span>' +
+            '<time class="ins-card-date">' + esc(it.dateLabel) + '</time>' +
+          '</div>' +
+          '<h3><button type="button" class="ins-card-title-btn" data-ins-open="' + esc(it.id) + '">' + esc(it.title) + '</button></h3>' +
+          '<p>' + esc(it.summary || '点击速读查看完整摘要与相关链接。') + '</p>' +
+          '<div class="ins-card-foot">' +
+            '<div class="ins-tags">' + tags + '</div>' +
+            '<div class="ins-card-actions">' +
+              '<button type="button" class="ins-link-btn" data-ins-open="' + esc(it.id) + '">速读</button>' +
+              (it.url ? '<a class="ins-link-btn is-muted" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">原文 ↗</a>' : '') +
+              '<button type="button" class="ins-link-btn is-muted" data-ins-share="' + esc(it.id) + '">分享</button>' +
+            '</div>' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+    if (moreWrap && moreBtn) {
+      const remain = insFiltered.length - visibleList.length;
+      moreWrap.hidden = remain <= 0;
+      moreBtn.textContent = '展开更多资讯（还有 ' + remain + ' 条）';
+    }
+    paintTickerAndSpotlight(false);
+  }
+
+  function stepInsight(delta, animate) {
+    if (!insFiltered.length) return;
+    insIndex = (insIndex + delta + insFiltered.length) % insFiltered.length;
+    paintTickerAndSpotlight(animate);
+  }
+
+  function openInsightReader(id) {
+    const dialog = document.getElementById('insightReader');
+    if (!dialog) return;
+    const pool = insFiltered.length ? insFiltered : insAll;
+    let idx = pool.findIndex(x => x.id === id);
+    if (idx < 0) {
+      const anyIdx = insAll.findIndex(x => x.id === id);
+      if (anyIdx < 0) return;
+      insTab = 'all';
+      insQuery = '';
+      const searchEl = document.getElementById('insSearch');
+      if (searchEl) searchEl.value = '';
+      paintInsightsGrid();
+      idx = insFiltered.findIndex(x => x.id === id);
+    }
+    if (idx < 0) return;
+    insReaderCur = idx;
+    insIndex = idx;
+    paintTickerAndSpotlight(false);
+    paintReaderContent();
+    if (!dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+    restartInsTimer();
+  }
+
+  function paintReaderContent() {
+    const item = insFiltered[insReaderCur];
+    if (!item) return;
+    const kindEl = document.getElementById('insReaderKind');
+    const srcEl = document.getElementById('insReaderSource');
+    const posEl = document.getElementById('insReaderPos');
+    const titleEl = document.getElementById('insReaderTitle');
+    const subEl = document.getElementById('insReaderSub');
+    const contentEl = document.getElementById('insReaderContent');
+    const tagsEl = document.getElementById('insReaderTags');
+    const linkEl = document.getElementById('insReaderLink');
+    const prevBtn = document.getElementById('insReaderPrev');
+    const nextBtn = document.getElementById('insReaderNext');
+    if (kindEl) { kindEl.textContent = item.badge; kindEl.className = 'ins-badge ins-k-' + item.kind; }
+    if (srcEl) srcEl.textContent = item.source;
+    if (posEl) posEl.textContent = '第 ' + (insReaderCur + 1) + ' / ' + insFiltered.length + ' 条';
+    if (titleEl) titleEl.textContent = item.title;
+    if (subEl) {
+      const parts = [];
+      if (item.authors) parts.push('<span>作者 / 团队：' + esc(item.authors) + '</span>');
+      if (item.venue && item.venue !== item.source) parts.push('<span>载体：' + esc(item.venue) + '</span>');
+      if (item.dateLabel) parts.push('<span>时间：' + esc(item.dateLabel) + '</span>');
+      parts.push('<span>预计阅读 ' + estimateReadMin(item.summary || item.title) + ' 分钟</span>');
+      subEl.innerHTML = parts.join('');
+    }
+    if (contentEl) {
+      const paras = String(item.summary || '该条目暂无展开摘要，请点击下方链接访问原文。').split(/\r?\n+/).filter(Boolean);
+      contentEl.innerHTML = paras.map(p => '<p>' + esc(p) + '</p>').join('');
+    }
+    if (tagsEl) {
+      tagsEl.innerHTML = (item.tags || []).map(t => '<span class="ins-tag">' + esc(t) + '</span>').join('');
+    }
+    if (linkEl) {
+      linkEl.hidden = !item.url;
+      if (item.url) linkEl.href = item.url;
+      else linkEl.removeAttribute('href');
+    }
+    if (prevBtn) prevBtn.disabled = insFiltered.length <= 1;
+    if (nextBtn) nextBtn.disabled = insFiltered.length <= 1;
+  }
+
+  function openHashInsight() {
+    const hashMatch = /^#insight=(.+)$/.exec(location.hash || '');
+    if (!hashMatch) return;
+    const targetId = decodeURIComponent(hashMatch[1]);
+    if (insAll.some(x => x.id === targetId)) {
+      document.getElementById('insights')?.scrollIntoView({ behavior: motion.matches ? 'instant' : 'smooth', block: 'start' });
+      openInsightReader(targetId);
+    }
+  }
+
+  function renderInsights(payload) {
+    if (!payload) return;
+    insConfig = {
+      autoPlay: payload.config?.autoPlay !== false,
+      intervalSec: Math.max(3, Math.min(30, Number(payload.config?.intervalSec || 6))),
+      maxNews: Number(payload.config?.maxNews || 12),
+      lastSync: payload.config?.lastSync || '',
+      activeFeedCount: Number(payload.config?.activeFeedCount || 0),
+    };
+    insPlaying = insConfig.autoPlay && !motion.matches;
+    insAll = normalizeInsightItems(payload);
+    paintInsightsGrid();
+    // 支持分享直达链接 /#insight=<id>
+    openHashInsight();
+  }
+  window.addEventListener('hashchange', openHashInsight);
+
+  (function wireInsightsEvents() {
+    const section = document.getElementById('insights');
+    const ticker = document.getElementById('insTicker');
+    const reader = document.getElementById('insightReader');
+    if (!section) return;
+
+    if (ticker) {
+      ticker.addEventListener('mouseenter', function () { insHoverPause = true; restartInsTimer(); });
+      ticker.addEventListener('mouseleave', function () { insHoverPause = false; restartInsTimer(); });
+      ticker.addEventListener('focusin', function () { insHoverPause = true; restartInsTimer(); });
+      ticker.addEventListener('focusout', function (e) {
+        if (!ticker.contains(e.relatedTarget)) { insHoverPause = false; restartInsTimer(); }
+      });
+    }
+    document.addEventListener('visibilitychange', restartInsTimer);
+
+    document.getElementById('insPrev')?.addEventListener('click', function () { stepInsight(-1, true); });
+    document.getElementById('insNext')?.addEventListener('click', function () { stepInsight(1, true); });
+    document.getElementById('insPlayToggle')?.addEventListener('click', function () {
+      insPlaying = !insPlaying;
+      restartInsTimer();
+    });
+    const openCurrent = function () {
+      const cur = insFiltered[insIndex];
+      if (cur) openInsightReader(cur.id);
+    };
+    document.getElementById('insTickerBtn')?.addEventListener('click', openCurrent);
+    document.getElementById('insTickerRead')?.addEventListener('click', openCurrent);
+
+    document.getElementById('insTabs')?.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-ins-tab]');
+      if (!btn) return;
+      insTab = btn.dataset.insTab;
+      insIndex = 0;
+      insLimit = 6;
+      paintInsightsGrid();
+    });
+
+    document.getElementById('insSearch')?.addEventListener('input', function (e) {
+      insQuery = e.target.value || '';
+      insIndex = 0;
+      insLimit = 6;
+      paintInsightsGrid();
+    });
+
+    document.getElementById('insMoreBtn')?.addEventListener('click', function () {
+      insLimit += 9;
+      paintInsightsGrid();
+    });
+
+    document.getElementById('insSharePage')?.addEventListener('click', function () {
+      copyOrShare({
+        title: insShareMeta.title || document.title,
+        text: insShareMeta.description || '具身智能实验室学术成果与行业实时热点',
+        url: location.origin + location.pathname + '#insights',
+      });
+    });
+
+    const refreshBtn = document.getElementById('insRefresh');
+    refreshBtn?.addEventListener('click', async function () {
+      if (refreshBtn.disabled || location.protocol === 'file:') return;
+      refreshBtn.disabled = true;
+      refreshBtn.classList.add('is-busy');
+      try {
+        const resp = await fetch('/api/homepage/insights', { credentials: 'omit', cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const body = await resp.json();
+        renderInsights(body?.data || body);
+        showToast('热点与学术成果已刷新');
+      } catch {
+        showToast('刷新失败，请稍后重试');
+      } finally {
+        refreshBtn.disabled = false;
+        refreshBtn.classList.remove('is-busy');
+      }
+    });
+
+    section.addEventListener('click', function (e) {
+      const clearBtn = e.target.closest('#insClearFilter');
+      if (clearBtn) {
+        insTab = 'all';
+        insQuery = '';
+        const input = document.getElementById('insSearch');
+        if (input) input.value = '';
+        paintInsightsGrid();
+        return;
+      }
+      const openBtn = e.target.closest('[data-ins-open]');
+      if (openBtn) {
+        openInsightReader(openBtn.dataset.insOpen);
+        return;
+      }
+      const shareBtn = e.target.closest('[data-ins-share]');
+      if (shareBtn) {
+        const item = insAll.find(x => x.id === shareBtn.dataset.insShare);
+        if (item) copyOrShare({ title: item.title, text: item.summary, url: itemShareUrl(item) });
+      }
+    });
+
+    if (reader) {
+      reader.addEventListener('click', function (e) {
+        if (e.target === reader) reader.close();
+      });
+      reader.addEventListener('close', function () {
+        insReaderCur = -1;
+        restartInsTimer();
+      });
+      document.getElementById('insReaderClose')?.addEventListener('click', function () { reader.close(); });
+      document.getElementById('insReaderPrev')?.addEventListener('click', function () {
+        if (!insFiltered.length) return;
+        insReaderCur = (insReaderCur - 1 + insFiltered.length) % insFiltered.length;
+        insIndex = insReaderCur;
+        paintReaderContent();
+        paintTickerAndSpotlight(false);
+      });
+      document.getElementById('insReaderNext')?.addEventListener('click', function () {
+        if (!insFiltered.length) return;
+        insReaderCur = (insReaderCur + 1) % insFiltered.length;
+        insIndex = insReaderCur;
+        paintReaderContent();
+        paintTickerAndSpotlight(false);
+      });
+      document.getElementById('insReaderShare')?.addEventListener('click', function () {
+        const item = insFiltered[insReaderCur];
+        if (item) copyOrShare({ title: item.title, text: item.summary, url: itemShareUrl(item) });
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!reader.open) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); document.getElementById('insReaderPrev')?.click(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); document.getElementById('insReaderNext')?.click(); }
+      });
+    }
+  })();
+
   // 预览态：等后台 postMessage 下发草稿（不自己拉接口，免得草稿被服务端数据覆盖）
   let previous = {};
   function paint(data) {
+    if (data.share) insShareMeta = data.share;
     applyText(data.text);
     applyImages(data.images);
     if (document.documentElement.classList.contains('hp-preview') || location.protocol === 'file:') {
@@ -666,7 +1211,7 @@
       renderRecruit(data.recruit);
     }
     // 拖动焦点时只更新构图，避免重复构建整墙的作品和团队。
-    for (const [key, render] of [['works',renderWorks], ['members',renderMembers]]) {
+    for (const [key, render] of [['works',renderWorks], ['members',renderMembers], ['insights',renderInsights]]) {
       const value = JSON.stringify(data[key] ?? null);
       if (previous[key] !== value) {
         render(data[key]);

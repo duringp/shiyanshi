@@ -5,11 +5,14 @@ import { HttpError } from './http.mjs';
 
 const ALLOWED_BASE_URLS = [
   'https://api.deepseek.com',
+  'https://api.deepseek.com/v1',
   'https://api.openai.com/v1',
   'https://openrouter.ai/api/v1',
   'https://dashscope.aliyuncs.com/compatible-mode/v1',
   'https://ark.cn-beijing.volces.com/api/v3',
 ];
+
+export const RECOMMENDED_DEEPSEEK_MODELS = ['deepseek-chat', 'deepseek-reasoner'];
 
 function getStoredProvider() {
   return getKv('agent_provider', null);
@@ -44,12 +47,14 @@ export function getProviderPublic() {
   return {
     baseUrl: rt.baseUrl,
     allowedBaseUrls: allowed,
+    recommendedModels: RECOMMENDED_DEEPSEEK_MODELS,
     model: rt.model,
     keySet: Boolean(rt.apiKey),
     keySource: rt.keySource,
     keyNeedsReplacement: false,
     hasOverride: rt.hasOverride,
     revision: rt.revision,
+    capabilities: ['agent.chat', 'needs.digest', 'insights.brief', 'insights.summarize'],
   };
 }
 
@@ -93,9 +98,16 @@ export async function handleProviderAction(body) {
 }
 
 export async function callChatCompletion(messages, override = null) {
-  const rt = override || getProviderRuntime();
+  const rt = { ...getProviderRuntime(), ...(override || {}) };
   if (!rt.apiKey) return null;
   const endpoint = rt.baseUrl.endsWith('/chat/completions') ? rt.baseUrl : `${rt.baseUrl}/chat/completions`;
+  const isReasoner = /reasoner/i.test(String(rt.model || ''));
+  const payload = {
+    model: rt.model,
+    messages,
+    max_tokens: override?.maxTokens || 1024,
+    ...(isReasoner ? {} : { temperature: override?.temperature ?? 0.4 }),
+  };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), override?.timeoutMs || 45000);
   try {
@@ -105,19 +117,15 @@ export async function callChatCompletion(messages, override = null) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${rt.apiKey}`,
       },
-      body: JSON.stringify({
-        model: rt.model,
-        messages,
-        max_tokens: override?.maxTokens || 1024,
-        temperature: 0.4,
-      }),
+      body: JSON.stringify(payload),
       signal: ctrl.signal,
     });
     const j = await r.json().catch(() => null);
     if (!r.ok) {
       throw new Error(j?.error?.message || j?.message || `模型接口返回 ${r.status}`);
     }
-    const content = j?.choices?.[0]?.message?.content;
+    const msg = j?.choices?.[0]?.message;
+    const content = msg?.content || msg?.reasoning_content;
     if (!content) throw new Error('模型未返回有效文本');
     return String(content).trim();
   } finally {
@@ -246,4 +254,101 @@ export async function generateNeedDigest(assess = false) {
     }),
   ].join('\n');
   return { title, body: md, sources };
+}
+
+export async function generateIndustryBriefingWithLlm(items = []) {
+  const dateStr = nowIso().slice(0, 10);
+  const title = `具身智能与机器人行业速读快报（${dateStr}）`;
+  const list = (Array.isArray(items) ? items : []).slice(0, 10);
+  const rt = getProviderRuntime();
+
+  if (!list.length) {
+    return {
+      mode: rt.apiKey ? 'llm' : 'fallback',
+      llmReady: Boolean(rt.apiKey),
+      model: rt.model,
+      title,
+      summary: '当前暂无可供提炼的行业资讯，请先在「实时动态」录入资讯或启用 RSS 行业源同步后再生成快报。',
+      tags: ['行业快报', '具身智能'],
+    };
+  }
+
+  if (rt.apiKey) {
+    try {
+      const prompt = [
+        '你是高校具身智能与机器人实验室的学术编辑。请根据下面最新的行业热点和学术动态，整理成一份 220-450 字的中文速读快报，要求：',
+        '1. 用 3-5 条精炼要点概括核心进展（每条一行，便于官网弹窗快速阅读）；',
+        '2. 最后附一句对实验室同学（物联网/嵌入式/无人机/视觉方向）的关注建议；',
+        '3. 只输出纯文本段落，不要使用复杂 Markdown 表格。',
+        '',
+        ...list.map((it, i) => `${i + 1}. [${it.source || '资讯'}] ${it.title}：${String(it.summary || '').slice(0, 220)}`),
+      ].join('\n');
+      const aiText = await callChatCompletion([{ role: 'user', content: prompt }], { maxTokens: 900, timeoutMs: 45000 });
+      if (aiText) {
+        return {
+          mode: 'llm',
+          llmReady: true,
+          model: rt.model,
+          title,
+          summary: aiText.slice(0, 1800),
+          tags: ['AI 快报', '具身智能', '行业前沿'],
+        };
+      }
+    } catch (err) {
+      // Fall back cleanly while reporting the upstream error message
+      const fallback = list
+        .slice(0, 5)
+        .map((it, i) => `${i + 1}. 【${it.source || '热点'}】${it.title}${it.summary ? `：${String(it.summary).slice(0, 80)}` : ''}`)
+        .join('\n');
+      return {
+        mode: 'fallback',
+        llmReady: true,
+        model: rt.model,
+        error: err?.message || 'DeepSeek 接口调用失败',
+        title,
+        summary: `${fallback}\n\n（注：本次 DeepSeek 调用暂时失败，已自动降级为结构化摘要提炼。）`,
+        tags: ['行业快报', '具身智能'],
+      };
+    }
+  }
+
+  const fallback = list
+    .slice(0, 5)
+    .map((it, i) => `${i + 1}. 【${it.source || '热点'}】${it.title}${it.summary ? `：${String(it.summary).slice(0, 90)}` : ''}`)
+    .join('\n');
+  return {
+    mode: 'fallback',
+    llmReady: false,
+    model: rt.model,
+    title,
+    summary: `${fallback}\n\n（提示：接入你的 DeepSeek API Key 后，此处将自动由 ${rt.model} 提炼深度行业快报与技术要点。）`,
+    tags: ['行业快报', '具身智能'],
+  };
+}
+
+export async function summarizeInsightWithLlm(item) {
+  const title = String(item?.title || '').trim();
+  const rawSummary = String(item?.summary || '').trim();
+  const rt = getProviderRuntime();
+  if (!title) throw new HttpError(400, '缺少待提炼的标题');
+
+  if (rt.apiKey) {
+    const prompt = [
+      '请将下面这条具身智能/机器人/科技资讯或论文信息提炼为 120-220 字的中文速读摘要，突出「核心突破 + 工程价值」，纯文本即可：',
+      `标题：${title}`,
+      item?.source ? `来源：${item.source}` : '',
+      rawSummary ? `原文摘要：${rawSummary.slice(0, 1500)}` : '',
+    ].filter(Boolean).join('\n');
+    const aiText = await callChatCompletion([{ role: 'user', content: prompt }], { maxTokens: 500, timeoutMs: 35000 });
+    if (aiText) {
+      return { mode: 'llm', llmReady: true, model: rt.model, summary: aiText.slice(0, 1200) };
+    }
+  }
+
+  return {
+    mode: 'fallback',
+    llmReady: false,
+    model: rt.model,
+    summary: rawSummary || `${title}（尚未配置 DeepSeek API Key，暂返回原始简介；配置后可一键生成 AI 速读摘要。）`,
+  };
 }

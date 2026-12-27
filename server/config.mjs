@@ -44,9 +44,9 @@ export const INIT_ADMIN_NAME = process.env.INIT_ADMIN_NAME || '系统管理员';
 export const INIT_ADMIN_EMAIL = process.env.INIT_ADMIN_EMAIL || '';
 export const SEED_DEMO = process.env.SEED_DEMO === '1' || process.env.SEED_DEMO === 'true';
 
-export const LLM_API_URL = process.env.LLM_API_URL || 'https://api.deepseek.com';
-export const LLM_API_KEY = process.env.LLM_API_KEY || '';
-export const LLM_MODEL = process.env.LLM_MODEL || 'deepseek-chat';
+export const LLM_API_URL = process.env.LLM_API_URL || process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com';
+export const LLM_API_KEY = process.env.LLM_API_KEY || process.env.DEEPSEEK_API_KEY || '';
+export const LLM_MODEL = process.env.LLM_MODEL || process.env.DEEPSEEK_MODEL || 'deepseek-chat';
 export const NEWS_RSS_URLS = (process.env.NEWS_RSS_URLS || '')
   .split(',')
   .map((s) => s.trim())

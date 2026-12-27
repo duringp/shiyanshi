@@ -86,4 +86,29 @@
   .hp-editor .hp-works-head em,.hp-editor .muted.small { font-size:13px; line-height:1.65; }
   .hp-editor .hp-more summary { padding-inline:6px; }
 }
+.hp-ins-stack { display:flex; flex-direction:column; gap:16px; }
+.hp-ins-box { padding:0 var(--hp-inset) 22px; display:flex; flex-direction:column; gap:14px; }
+.hp-ins-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; }
+.hp-check-pill { display:inline-flex; align-items:center; gap:8px; font-size:14px; color:#1c293d; }
+.hp-inline-field { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:#525965; }
+.hp-inline-field .hp-val { width:84px; }
+.hp-sync-note { padding:10px 12px; border-radius:8px; background:#f5f7fb; border:1px solid var(--line); }
+.hp-feed-list, .hp-ach-list { display:flex; flex-direction:column; gap:10px; }
+.hp-feed-row { display:grid; grid-template-columns:28px minmax(140px,1fr) 120px minmax(200px,2fr) auto; gap:8px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:10px; }
+.hp-feed-on { display:flex; justify-content:center; }
+.hp-ach-card { display:flex; flex-direction:column; gap:10px; padding:14px; border:1px solid var(--line); border-radius:12px; background:#fff; }
+.hp-ach-head { display:grid; grid-template-columns:130px minmax(0,1fr) auto; gap:10px; align-items:center; }
+.hp-ach-flags { display:flex; gap:12px; white-space:nowrap; }
+.hp-ach-meta { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; }
+.hp-share-grid { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr); gap:20px; align-items:start; }
+.hp-share-form { display:flex; flex-direction:column; gap:14px; }
+.hp-share-card { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:#fff; }
+.hp-share-card img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#eef2f7; }
+.hp-share-card-body { padding:14px; display:flex; flex-direction:column; gap:6px; }
+.hp-share-card-body strong { font-size:15px; line-height:1.4; color:#1c293d; }
+.hp-share-card-body p { font-size:13px; line-height:1.55; color:#525965; margin:0; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+@media(max-width:960px) {
+  .hp-feed-row { grid-template-columns:28px 1fr; }
+  .hp-ach-head, .hp-share-grid { grid-template-columns:1fr; }
+}
 
